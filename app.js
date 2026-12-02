@@ -608,7 +608,7 @@ function syncAccountCardInvoice(month, key, total) {
     syncCardInvoice(month, key === 'nubank' ? 'fatura nubank' : 'fatura mercado pago', key === 'nubank' ? '13' : '6', total);
     return;
   }
-  const previous = month.saidas.find(item => item.cardId === key && item.isCardInvoice);
+  const previous = month.saidas.find(item => !item.isManualCopy && item.cardId === key && item.isCardInvoice);
   const cents = Math.round(total.faturaFinal * 100);
   if (previous) previous.valor = cents / 100;
   else if (cents > 0) month.saidas.push({
@@ -720,8 +720,8 @@ function calculateCardTotals(monthName = appState.currentMonth) {
 
 function syncCardInvoice(month, reference, dueDay, total) {
   const automaticCents = total.installments.first + total.installments.carried;
-  const existing = month.saidas.find(item => item.referencia.toLowerCase().includes(reference))
-    ?? month.saidas.find(item => (automaticCents || item.cardInstallmentInvoice)
+  const existing = month.saidas.find(item => !item.isManualCopy && item.referencia.toLowerCase().includes(reference))
+    ?? month.saidas.find(item => !item.isManualCopy && (automaticCents || item.cardInstallmentInvoice)
       && item.titulo === 'fatura' && item.referencia.trim().toLowerCase() === reference.slice(7));
   const legacyCents = Math.round(total.faturaFinal * 100) - automaticCents;
   if (!existing && legacyCents + automaticCents <= 0) return;
@@ -806,6 +806,7 @@ function syncCreditCardsToNextMonth(spendMonth = appState.currentMonth) {
     activeDebtorKeys.add(refKey);
 
     const existing = nextMonthObj.entradas.find(e => {
+      if (e.isManualCopy) return false;
       if (e.isCardSync && e.debtorKey === refKey) return true;
       // Mantém compatibilidade com a linha inicial 'ne6' do Marcos em Novembro
       if (payMonth === 'NOVEMBRO' && e.id === 'ne6' && refKey === 'marcos') return true;
@@ -830,7 +831,7 @@ function syncCreditCardsToNextMonth(spendMonth = appState.currentMonth) {
 
   // Remove ou zera entradas sincronizadas de pessoas que não devem mais neste mês
   nextMonthObj.entradas = nextMonthObj.entradas.filter(e => {
-    if (e.isCardSync && e.debtorKey && !activeDebtorKeys.has(e.debtorKey)) {
+    if (!e.isManualCopy && e.isCardSync && e.debtorKey && !activeDebtorKeys.has(e.debtorKey)) {
       return false;
     }
     return true;
@@ -1547,6 +1548,7 @@ function ensureAllSlashInstallmentsSynced() {
     const mObj = appState.data[mName];
     if (!mObj || !Array.isArray(mObj.saidas)) return;
     mObj.saidas.forEach((item) => {
+      if (item.isManualCopy) return;
       const parsed = parseInstallmentRef(item.referencia);
       if (parsed) {
         item.titulo = 'parcelado';
@@ -1558,6 +1560,7 @@ function ensureAllSlashInstallmentsSynced() {
 
 
 function propagateInstallmentsFrom(startMonth, item) {
+  if (item.isManualCopy) return [];
   const parsed = parseInstallmentRef(item.referencia);
   if (!parsed) return [];
 
@@ -1578,6 +1581,7 @@ function propagateInstallmentsFrom(startMonth, item) {
     const expectedRef = `${baseName} ${p}/${totalParcels}`;
 
     const existing = targetData.saidas.find(s => {
+      if (s.isManualCopy) return false;
       const sp = parseInstallmentRef(s.referencia);
       return sp && sp.baseName.toLowerCase() === baseName.toLowerCase() && sp.totalParcels === totalParcels && sp.currentParcel === p;
     });
@@ -1607,6 +1611,7 @@ function removeLinkedInstallments(baseName, totalParcels) {
   MONTH_ORDER.forEach(m => {
     const before = appState.data[m].saidas.length;
     appState.data[m].saidas = appState.data[m].saidas.filter(s => {
+      if (s.isManualCopy) return true;
       const sp = parseInstallmentRef(s.referencia);
       return !(sp && sp.baseName.toLowerCase() === baseName.toLowerCase() && sp.totalParcels === totalParcels);
     });
@@ -1766,6 +1771,75 @@ function sortOrderDay(d) {
 // ==========================================
 // RENDERIZAÇÃO DE TODAS AS ABAS
 // ==========================================
+// Temporary, account-owned clipboard; never persisted in financial snapshots.
+const launchClipboard = new Map();
+function clipboardOwner() {
+  const owner = window.MAGIC_BOOTSTRAP.userId;
+  if (launchClipboard.owner !== owner) {
+    launchClipboard.clear();
+    launchClipboard.owner = owner;
+  }
+  return owner;
+}
+function launchList(section, cardKey) {
+  const month = getMonthData();
+  if (section === 'card') return month.cartoes[cardKey]?.items;
+  if (section === 'entradas' || section === 'saidas') return month[section];
+}
+function clipboardKey(section, cardKey) { return section === 'card' ? 'card:' + cardKey : section; }
+function clipboardIcon(paste = false) {
+  return paste
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 12h8M8 16h6"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></svg>';
+}
+function clipboardButton(section, cardKey, paste = false) {
+  const node = document.createElement('button');
+  node.type = 'button'; node.className = 'btn-launch-clipboard';
+  node.innerHTML = clipboardIcon(paste);
+  node.title = paste ? 'Colar lançamento copiado' : 'Copiar lançamento';
+  node.setAttribute('aria-label', node.title);
+  if (paste) {
+    clipboardOwner();
+    node.disabled = !launchClipboard.has(clipboardKey(section, cardKey));
+    if (node.disabled) node.title = 'Nenhum lançamento copiado';
+    node.onclick = () => window.pasteLaunch(section, cardKey);
+  }
+  return node;
+}
+function renderClipboardButtons() {
+  for (const [id, section] of [['btnAddEntrada', 'entradas'], ['btnAddSaida', 'saidas']]) {
+    const anchor = document.getElementById(id);
+    if (!anchor) continue;
+    document.getElementById('paste-' + section)?.remove();
+    const node = clipboardButton(section, null, true);
+    node.id = 'paste-' + section;
+    anchor.after(node);
+  }
+}
+window.copyLaunch = function(section, id, cardKey) {
+  const owner = clipboardOwner();
+  if (!window.MagicCloud.canEdit(owner)) return;
+  const item = launchList(section, cardKey)?.find(item => item.id === id);
+  if (!item) return;
+  launchClipboard.set(clipboardKey(section, cardKey), structuredClone(item));
+  renderAll();
+};
+window.pasteLaunch = function(section, cardKey) {
+  const owner = clipboardOwner();
+  if (!window.MagicCloud.canEdit(owner)) return;
+  const source = launchClipboard.get(clipboardKey(section, cardKey));
+  const list = launchList(section, cardKey);
+  if (!source || !list) return;
+  const copy = structuredClone(source);
+  copy.id = 'copy_' + crypto.randomUUID();
+  // An independent copy must not become the target of automatic invoice matching.
+  if (section !== 'card') copy.isManualCopy = true;
+  list.push(copy);
+  if (section === 'card') syncCardPurchaseMonths(appState.currentMonth, cardKey, 1, copy.installmentPlan?.count ?? 1);
+  saveToStorage();
+  renderAll(copy.id);
+};
+
 function renderAll(highlightId = null) {
   syncAllMonthsWithDailyInvestments();
   const monthObj = getMonthData();
@@ -1795,6 +1869,7 @@ function renderAll(highlightId = null) {
 
   // Renderizar Aba 3: Investimentos, Rendimentos Diários & Gráfico de Trajetória
   renderInvestimentosTab(monthObj, yields, highlightId);
+  renderClipboardButtons();
 }
 
 function renderPlanilhaTab(monthObj, fin, highlightId) {
@@ -1803,7 +1878,7 @@ function renderPlanilhaTab(monthObj, fin, highlightId) {
   tbodyEntradas.innerHTML = '';
 
   monthObj.entradas.forEach((item) => {
-    const isDebtorSync = Boolean(item.isCardSync);
+    const isDebtorSync = Boolean(item.isCardSync && !item.isManualCopy);
     const badgeMarcos = isDebtorSync
       ? `<span class="cat-tag cat-compras" style="margin-left:6px;font-size:0.68rem;" title="Sincronizado automaticamente dos cartões do mês anterior">💳 Cartões</span>`
       : '';
@@ -1815,6 +1890,7 @@ function renderPlanilhaTab(monthObj, fin, highlightId) {
       <td class="text-right editable-cell" onclick="editInline('entradas', '${item.id}', 'valor')">${formatBRL(item.valor)}</td>
       <td class="col-actions">
         <button type="button" class="btn-edit-row" onclick="openEditItemModal('entradas', '${item.id}')" title="Editar entrada">✎</button>
+        <button type="button" class="btn-launch-clipboard" onclick="copyLaunch('entradas', '${item.id}')" title="Copiar entrada" aria-label="Copiar entrada">${clipboardIcon()}</button>
         <button type="button" class="btn-delete-row" onclick="deleteItem('entradas', '${item.id}')" title="Excluir">✕</button>
       </td>
     `;
@@ -1913,7 +1989,7 @@ function renderPlanilhaTab(monthObj, fin, highlightId) {
       if (appState.filterCategoria !== 'all' && item.titulo.toLowerCase() !== appState.filterCategoria.toLowerCase()) {
         return;
       }
-      const parsedParcel = parseInstallmentRef(item.referencia);
+      const parsedParcel = item.isManualCopy ? null : parseInstallmentRef(item.referencia);
       const linkedBadge = parsedParcel
         ? `<span title="Parcela sincronizada entre os meses" style="font-size:0.72rem;margin-left:5px;">🔗</span>`
         : '';
@@ -1930,6 +2006,7 @@ function renderPlanilhaTab(monthObj, fin, highlightId) {
         <td class="text-right editable-cell" onclick="editInline('saidas', '${item.id}', 'valor')">${formatBRL(item.valor)}</td>
         <td class="col-actions">
           <button type="button" class="btn-edit-row" onclick="openEditItemModal('saidas', '${item.id}')" title="Editar gasto">✎</button>
+          <button type="button" class="btn-launch-clipboard" onclick="copyLaunch('saidas', '${item.id}')" title="Copiar gasto" aria-label="Copiar gasto">${clipboardIcon()}</button>
           <button type="button" class="btn-delete-row" onclick="deleteItem('saidas', '${item.id}')" title="Excluir">✕</button>
         </td>
       `;
@@ -2252,6 +2329,12 @@ function renderCartoesTab(monthObj, highlightId) {
       text.textContent = label.replace(/^\+\s*/, '');
       control.replaceChildren(icon, text);
     }
+    const pasteButton = clipboardButton('card', key, true);
+    if (config.archived) {
+      pasteButton.disabled = true;
+      pasteButton.title = 'Restaure o cartão para colar lançamentos';
+    }
+    controls.insertBefore(pasteButton, controls.children[1] || null);
     panel.querySelector('.account-card-manual').onclick = () => {
       ensureAccountCard(key); window.editParcelasAnteriores(key);
     };
@@ -2277,7 +2360,10 @@ function renderCartoesTab(monthObj, highlightId) {
       const amount = document.createElement('td'); amount.className = 'text-right editable-cell';
       amount.textContent = formatBRL(item.valor); amount.onclick = () => window.editCardItemInline(key, item.id, 'valor');
       const actions = document.createElement('td');
-      actions.append(button('Editar', () => window.openEditCardModal(key, item.id)), button('✕', () => window.deleteCardItem(key, item.id)));
+      const copyButton = clipboardButton('card', key);
+      copyButton.onclick = () => window.copyLaunch('card', item.id, key);
+      actions.className = 'col-actions';
+      actions.append(button('Editar', () => window.openEditCardModal(key, item.id)), copyButton, button('✕', () => window.deleteCardItem(key, item.id)));
       row.append(debtorCell, amount, actions); tbody.append(row);
     }
     if (!tbody.children.length) {
@@ -3309,7 +3395,7 @@ window.deleteItem = function(listName, id) {
   if (!target) return;
 
   if (listName === 'saidas') {
-    const parsed = parseInstallmentRef(target.referencia);
+    const parsed = target.isManualCopy ? null : parseInstallmentRef(target.referencia);
     if (parsed) {
       const removeAll = confirm(`"${target.referencia}" é uma compra parcelada interligada. Deseja remover de todos os meses?`);
       if (removeAll) {

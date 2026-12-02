@@ -794,6 +794,17 @@ h1, h2, h3, .logo-badge {
 .text-right { text-align: right !important; }
 .text-center { text-align: center !important; }
 .col-actions { width: 62px; min-width: 62px; text-align: center; white-space: nowrap; }
+.btn-launch-clipboard {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 5px; margin-inline: 2px;
+  border: 1px solid currentColor; border-radius: 9px;
+  color: inherit; background: transparent; opacity: .7; cursor: pointer;
+  vertical-align: middle; transition: opacity .15s, background .15s;
+}
+.btn-launch-clipboard svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.btn-launch-clipboard:hover:not(:disabled) { opacity: 1; background: #ed4d9820; }
+.btn-launch-clipboard:disabled { opacity: .25; cursor: default; }
+.btn-launch-clipboard:focus-visible { outline: 2px solid #ed4d98; outline-offset: 2px; }
 .investment-history-button {
   display: inline-grid;
   place-items: center;
