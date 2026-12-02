@@ -1784,6 +1784,7 @@ function clipboardOwner() {
 function launchList(section, cardKey) {
   const month = getMonthData();
   if (section === 'card') return month.cartoes[cardKey]?.items;
+  if (section === 'investimentos') return appState.dailyInvestments;
   if (section === 'entradas' || section === 'saidas') return month[section];
 }
 function clipboardKey(section, cardKey) { return section === 'card' ? 'card:' + cardKey : section; }
@@ -1802,7 +1803,8 @@ function clipboardButton(section, cardKey, paste = false) {
     clipboardOwner();
     node.disabled = !launchClipboard.has(clipboardKey(section, cardKey));
     if (node.disabled) node.title = 'Nenhum lançamento copiado';
-    node.onclick = () => window.pasteLaunch(section, cardKey);
+    node.onclick = () => section === 'entradas' || section === 'saidas'
+      ? window.MagicAnalysis.openPasteMenu(node, section) : window.pasteLaunch(section, cardKey);
   }
   return node;
 }
@@ -1824,20 +1826,63 @@ window.copyLaunch = function(section, id, cardKey) {
   launchClipboard.set(clipboardKey(section, cardKey), structuredClone(item));
   renderAll();
 };
-window.pasteLaunch = function(section, cardKey) {
+function remainingPasteMonths(month) {
+  const year = getYearFromMonthKey(month);
+  const current = cardMonthNumber(month);
+  return Object.keys(appState.data).filter(key => getYearFromMonthKey(key) === year && cardMonthNumber(key) >= current)
+    .sort((a, b) => cardMonthNumber(a) - cardMonthNumber(b));
+}
+function launchFingerprint(item) {
+  const normalize = value => {
+    if (Array.isArray(value)) return value.map(normalize);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort()
+      .filter(key => !['id', 'isManualCopy'].includes(key)).map(key => [key, normalize(value[key])]));
+    return value;
+  };
+  return JSON.stringify(normalize(item));
+}
+window.pasteLaunch = function(section, cardKey, following = false) {
   const owner = clipboardOwner();
   if (!window.MagicCloud.canEdit(owner)) return;
   const source = launchClipboard.get(clipboardKey(section, cardKey));
   const list = launchList(section, cardKey);
   if (!source || !list) return;
-  const copy = structuredClone(source);
-  copy.id = 'copy_' + crypto.randomUUID();
-  // An independent copy must not become the target of automatic invoice matching.
-  if (section !== 'card') copy.isManualCopy = true;
-  list.push(copy);
-  if (section === 'card') syncCardPurchaseMonths(appState.currentMonth, cardKey, 1, copy.installmentPlan?.count ?? 1);
+  const sources = Array.isArray(source) ? source : [source];
+  if (section === 'investimentos') return window.MagicAnalysis.pasteInvestments(sources);
+  const months = following && ['entradas', 'saidas'].includes(section) ? remainingPasteMonths(appState.currentMonth) : [appState.currentMonth];
+  const pending = [];
+  let duplicates = 0;
+  for (const month of months) {
+    const target = section === 'card' ? appState.data[month].cartoes[cardKey].items : appState.data[month][section];
+    const seen = new Set(target.map(launchFingerprint));
+    for (const item of sources) {
+      const fingerprint = launchFingerprint(item);
+      const duplicate = seen.has(fingerprint);
+      if (duplicate) duplicates++;
+      pending.push({ target, item, duplicate });
+      seen.add(fingerprint);
+    }
+  }
+  let skipDuplicates = false;
+  if (duplicates) {
+    const choice = prompt(`${duplicates} lançamento(s) igual(is) encontrado(s). Digite 1 para ignorar os iguais, 2 para colar também as duplicações, ou cancele.`, '1');
+    if (choice !== '1' && choice !== '2') return;
+    skipDuplicates = choice === '1';
+  }
+  let lastId = null, maxCount = 1;
+  for (const {target, item, duplicate} of pending) {
+    if (duplicate && skipDuplicates) continue;
+    const copy = structuredClone(item);
+    copy.id = 'copy_' + crypto.randomUUID();
+    if (section !== 'card') copy.isManualCopy = true;
+    target.push(copy);
+    lastId = copy.id;
+    maxCount = Math.max(maxCount, copy.installmentPlan?.count ?? 1);
+  }
+  if (!lastId) return;
+  if (section === 'card') syncCardPurchaseMonths(appState.currentMonth, cardKey, 1, maxCount);
   saveToStorage();
-  renderAll(copy.id);
+  renderAll(lastId);
 };
 
 function renderAll(highlightId = null) {
@@ -1870,6 +1915,7 @@ function renderAll(highlightId = null) {
   // Renderizar Aba 3: Investimentos, Rendimentos Diários & Gráfico de Trajetória
   renderInvestimentosTab(monthObj, yields, highlightId);
   renderClipboardButtons();
+  window.MagicAnalysis?.render();
 }
 
 function renderPlanilhaTab(monthObj, fin, highlightId) {
@@ -2360,6 +2406,7 @@ function renderCartoesTab(monthObj, highlightId) {
       const amount = document.createElement('td'); amount.className = 'text-right editable-cell';
       amount.textContent = formatBRL(item.valor); amount.onclick = () => window.editCardItemInline(key, item.id, 'valor');
       const actions = document.createElement('td');
+      row.dataset.rowId = item.id;
       const copyButton = clipboardButton('card', key);
       copyButton.onclick = () => window.copyLaunch('card', item.id, key);
       actions.className = 'col-actions';
@@ -6913,6 +6960,9 @@ function startMagicApp() {
         if (item) {
           item.referencia = ref;
           item.valor = Number(val.toFixed(2));
+          const receivedAt = document.getElementById('inputReceivedAt').value;
+          if (receivedAt) item.receivedAt = receivedAt;
+          else delete item.receivedAt;
           saveToStorage();
           closeModal();
           renderAll(editId);
@@ -6921,7 +6971,8 @@ function startMagicApp() {
         }
       }
       const newId = 'e_' + Date.now();
-      monthObj.entradas.push({ id: newId, referencia: ref, valor: val });
+      monthObj.entradas.push({ id: newId, referencia: ref, valor: val,
+        receivedAt: document.getElementById('inputReceivedAt').value || getTodayLocalISO() });
       saveToStorage();
       closeModal();
       renderAll(newId);

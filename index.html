@@ -14,7 +14,7 @@
   <script src="vendor/chartjs-plugin-datalabels.js"></script>
   <!-- Lucide Icons -->
   <script src="vendor/lucide.js"></script>
-  <link rel="stylesheet" href="styles.css?v=clipboard_v1" />
+  <link rel="stylesheet" href="styles.css?v=selection_v1" />
   <link rel="stylesheet" href="cloud.css" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#DB2777" />
@@ -744,6 +744,11 @@
       <form id="modalForm">
         <input type="hidden" id="modalType" value="saida" />
         <input type="hidden" id="modalEditId" value="" />
+        <div class="form-group" id="groupReceivedAt" hidden>
+          <label for="inputReceivedAt">Data real de recebimento</label>
+          <input type="date" id="inputReceivedAt" />
+          <small>O lançamento continua no mês do orçamento. Esta data é usada nas consultas por período.</small>
+        </div>
         <div class="form-group" id="groupDataPagamento">
           <label for="inputData">Dia (1 a 31 ou -)</label>
           <input type="text" id="inputData" value="15" />
@@ -796,7 +801,8 @@
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
-  <script type="module" src="cloud.js?v=clipboard_v1"></script>
+  <script src="analysis.js?v=selection_v1"></script>
+  <script type="module" src="cloud.js?v=selection_v1"></script>
 </body>
 </html>
 
