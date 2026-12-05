@@ -236,6 +236,7 @@ const initialLoadedData = loadFromStorage();
 appState = {
   currentMonth: loadSavedCurrentMonth(initialLoadedData),
   currentView: loadSavedCurrentView(), // 'planilha' | 'cartoes' | 'investimentos'
+  accentTheme: getAccountPreference('accentTheme', 'magic_unused_accent', 'pink'),
   filterCategoria: 'all',
   filterCardCategoria: 'all',
   filterCardMarcos: 'all', // 'all' | 'meu' | 'marcos'
@@ -276,6 +277,7 @@ function magicSnapshot() {
       cardSettings: structuredClone(appState.cardSettings), people: structuredClone(appState.people),
       peopleByMonth: structuredClone(appState.peopleByMonth || {}),
       currentMonth: appState.currentMonth, currentView: appState.currentView,
+      accentTheme: window.MagicAppearance?.normalize(appState.accentTheme) || 'pink',
       theme: document.body.classList.contains('dark-theme') ? 'dark' : 'light' } };
 }
 function saveToStorage() {
@@ -1916,6 +1918,7 @@ function renderAll(highlightId = null) {
   renderInvestimentosTab(monthObj, yields, highlightId);
   renderClipboardButtons();
   window.MagicAnalysis?.render();
+  window.MagicAppearance?.render();
 }
 
 function renderPlanilhaTab(monthObj, fin, highlightId) {
@@ -2553,6 +2556,7 @@ function openInvestmentHistory(investment) {
   }, { once: true });
   document.body.append(dialog);
   dialog.showModal();
+  window.MagicAppearance?.annotate();
   const canvas = dialog.querySelector('canvas');
   if (!canvas) return;
   const pointColor = day => day?.change > 0 ? '#6ee7b7'
@@ -2601,6 +2605,7 @@ function openInvestmentHistory(investment) {
       }
     }
   });
+  window.MagicAppearance?.refreshCharts();
   dialog.querySelector('.investment-history-period select')?.addEventListener('change', event => {
     chartDays = chartPeriods[Number(event.target.value)];
     chart.setActiveElements([]);
@@ -7285,6 +7290,7 @@ window.MagicApp = {
     appState.cardSettings = structuredClone(prefs.cardSettings || {});
     appState.people = structuredClone(prefs.people || []);
     appState.peopleByMonth = structuredClone(prefs.peopleByMonth || {});
+    appState.accentTheme = window.MagicAppearance?.normalize(prefs.accentTheme) || 'pink';
     if (prefs.currentMonth && appState.data[prefs.currentMonth]) appState.currentMonth = prefs.currentMonth;
     if (['planilha','cartoes','investimentos'].includes(prefs.currentView)) {
       appState.currentView = prefs.currentView;

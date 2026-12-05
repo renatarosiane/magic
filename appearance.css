@@ -1,0 +1,156 @@
+/* A single palette layer: illustrations remain assets; all UI surfaces are solid. */
+body {
+ --accent:#F4B6CF;--accent-ink:#772345;--accent-text:var(--accent-ink);
+ --surface:#FFFFFF;--surface-alt:#FAF8FB;--surface-soft:#FFF9FC;
+ --text-main:#302A35;--text-muted:#6F6576;--line:#E5DFE8;
+ --card-bg:var(--surface);--bg-cream:#FFFFFF;--card-border:var(--line);
+ --pastel-pink-deep:var(--accent-text);--pastel-lavender-deep:var(--accent-text);
+ --pastel-peach-deep:var(--accent-text);--pastel-sky-deep:var(--accent-text);
+ --paper-grain:none;
+ background:#FFFFFF!important;color:var(--text-main);
+}
+body.dark-theme {
+ --surface:#211D26;--surface-alt:#2C2633;--surface-soft:#302937;
+ --text-main:#F4F0F7;--text-muted:#C6BECE;--line:#514759;
+ --card-bg:var(--surface);--bg-cream:#17141B;--card-border:var(--line);
+ --accent-text:var(--accent);--pastel-pink-deep:var(--accent);--pastel-lavender-deep:var(--accent);
+ --pastel-peach-deep:var(--accent);--pastel-sky-deep:var(--accent);
+ background:#17141B!important;
+}
+body .bg-blobs {display:none;}
+body .magic-brand-wrapper::after {display:none!important;}
+body .app-header::before {left:88px;right:auto;top:-32px;width:112px;height:62px;transform:rotate(-12deg);}
+body .card-pastel,body .app-header,body .kpi-pill,body .modal-card,body .cloud-auth,
+body .magic-calendar,body .account-people-dialog,body .investment-history-dialog,body .luna-miniplayer {
+ background:var(--surface)!important;color:var(--text-main);border-color:var(--line);
+ box-shadow:0 3px 14px #23122907;
+}
+body .app-header {background:var(--surface-soft)!important;}
+body .card-header,body .daily-update-card .card-header {
+ background:var(--surface-alt)!important;color:var(--accent-text);border:0;
+}
+body .card-header h2 {color:var(--accent-text);}
+body .cat-tag,body button,body input,body select,body textarea,
+body .pastel-table td,body .pastel-table th,body .card-filters-banner,
+body .sync-banner,body .parcelas-anteriores-bar,body .card-invoice-footer,
+body .entradas-total-fixed,body .invest-footer-fixed-table,body .chat-bubble,
+body .launch-paste-menu,body .ai-header {background-image:none!important;}
+body .section-card::after,body .app-header::after,body .kpi-pill::after {
+ background-image:none!important;background-color:var(--accent)!important;
+ filter:none!important;opacity:.65;
+}
+body .kpi-expense::before {filter:hue-rotate(var(--decoration-hue,0deg));}
+body .magic-script-img {filter:hue-rotate(var(--decoration-hue,0deg));}
+body .year-tabs,body .month-tabs-box,body .view-nav-tabs {
+ background:var(--surface)!important;border-color:var(--line);box-shadow:none;
+}
+body .year-tab,body .month-tab,body .view-tab {color:var(--text-main)!important;background:transparent;}
+body .year-tab.active,body .month-tab.active,body .view-tab.active,
+body .btn-primary,body .cloud-auth button[type="submit"],
+body #view-cartoes .account-card-action-primary,body .chip-filter.active {
+ background:var(--accent)!important;color:#302633!important;border-color:var(--accent)!important;
+ box-shadow:0 1px 3px #35263812!important;
+}
+body .year-tab-add,body .btn-icon-add,body .btn-secondary,body .cloud-bar button,
+body #view-cartoes .account-card-action,body .debtor-choice-pill,body .chip-filter,
+body .theme-toggle-btn,body .account-card-controls,body .btn-replenish-toggle {
+ background:var(--surface)!important;color:var(--accent-text)!important;border-color:var(--accent)!important;
+ box-shadow:none;
+}
+body .btn-launch-clipboard,body .btn-edit-row,body .btn-delete-row,body .investment-history-button,
+body .btn-clear-filter,body .btn-clear-filter:hover {color:var(--accent-text)!important;background:none!important;box-shadow:none;}
+body .year-tab:hover,body .month-tab:hover,body .view-tab:hover {background:var(--surface-alt);}
+body .month-scroll-slider {accent-color:var(--accent);}
+body .month-scroll-slider::-webkit-slider-thumb {background:var(--accent);}
+body input,body select,body textarea,body .cloud-auth input,
+body .daily-val-input,body .pastel-date-input,body .launch-period-controls input {
+ background:var(--surface)!important;color:var(--text-main)!important;border-color:var(--line)!important;
+ caret-color:var(--accent-text);box-shadow:none;
+}
+body input:focus-visible,body select:focus-visible,body textarea:focus-visible,body button:focus-visible {
+ outline:2px solid var(--accent-text);outline-offset:3px;
+}
+body input[type="checkbox"],body input[type="range"] {accent-color:var(--accent-text);}
+body .pastel-table tbody td {background:var(--surface)!important;color:var(--text-main);border-color:var(--line);}
+body .pastel-table thead th {background:var(--surface)!important;color:var(--text-muted);}
+body .planilha-entradas-card #tableEntradas thead th,
+body .planilha-invest-card #tableInvestimentos thead th {background:var(--surface)!important;color:var(--text-muted);}
+body .pastel-table tbody tr:hover td {background:var(--surface-alt)!important;}
+body .pastel-table tbody tr.launch-selected td {background:var(--surface-soft)!important;border-color:var(--accent);}
+body .pastel-table th {text-decoration:none!important;}
+body .summary-label,body .summary-sub,body .daily-helper-text,body .yield-label,
+body .launch-period-summary,body .launch-received-date,body .card-filter-notice {color:var(--text-muted)!important;}
+body .summary-box,body .summary-card,body .mini-sync-box,body .summary-invest-block,
+body .summary-invest-mini,body .summary-item,body .summary-total-invest,
+body .rep-item,body .replenish-summary,body .replenish-block,
+body .yield-card,body .card-filter-notice,body .sync-banner,
+body .parcelas-anteriores-bar,body .card-invoice-footer,body .invoice-row,
+body .row-fatura-final,body .entradas-total-fixed,body .invest-footer-fixed-table {
+ background:var(--surface-alt)!important;color:var(--text-main)!important;border-color:var(--line)!important;
+}
+body .summary-val,body .summary-box strong,body .mini-sync-box strong,
+body .rep-item strong,body .card-invoice-footer strong {color:var(--text-main)!important;}
+body .summary-total-invest,body .row-fatura-final {border:1px solid var(--accent)!important;}
+body .total-mint td,body .total-sky td,body .total-net-invest td,
+body .row-total td {background:var(--surface-alt)!important;color:var(--text-main)!important;}
+body .yield-card small,body .invoice-row span,body .mini-sync-box span,
+body .rep-item span,body .cat-bar-head {color:var(--text-muted)!important;}
+body .cat-bar-track {background:var(--line);}
+body .card-filters-banner {background:var(--surface)!important;border-color:var(--line);}
+body .badge-yield-pos {background:#E3F4EB;color:#176344;}
+body .badge-yield-neg {background:#FBE5E8;color:#9B293E;}
+body.dark-theme .badge-yield-pos {background:#203D31;color:#B4EACA;}
+body.dark-theme .badge-yield-neg {background:#4C2833;color:#FFC4D1;}
+body.dark-theme .cat-tag {color:#2E2632!important;}
+body.dark-theme .cat-uber {background:#DCC8EF!important;}
+body.dark-theme .cat-fatura {background:#F2C2D1!important;}
+body.dark-theme .cat-contas {background:#BEDCF0!important;}
+body.dark-theme .cat-parcelado {background:#EDDCA9!important;}
+body.dark-theme .cat-compras {background:#BEE2CD!important;}
+body .investment-history-summary > *,body .investment-history-point,
+body .investment-history-period,body .investment-history-plot,
+body .investment-history-table th,body .investment-history-table td {
+ background:var(--surface-alt);color:var(--text-main);border-color:var(--line);
+}
+body .investment-history-summary strong {color:var(--text-main);}
+body .investment-history-summary small {color:var(--text-muted);}
+body .magic-calendar {background:var(--surface)!important;color:var(--text-main)!important;}
+body .magic-calendar button,body .magic-calendar select,body .magic-calendar input {color:var(--text-main);}
+body .magic-calendar button.is-selected {background:var(--accent)!important;color:#302633!important;}
+body .bubble-ai {background:var(--surface-alt)!important;color:var(--text-main)!important;}
+body .bubble-user {background:var(--accent)!important;color:#302633!important;}
+body .appearance-palette {
+ position:fixed;z-index:12000;width:min(300px,calc(100vw - 32px));padding:16px;
+ background:var(--surface);color:var(--text-main);border:1px solid var(--line);border-radius:18px;
+ box-shadow:0 12px 38px #18112024;font-family:'Plus Jakarta Sans',Arial,sans-serif;
+}
+.appearance-palette > strong {display:block;font-size:16px;margin-bottom:12px;}
+.appearance-swatches {display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.appearance-swatches button {display:flex;align-items:center;gap:7px;padding:8px 6px;min-height:40px;border:1px solid var(--line);border-radius:10px;color:var(--text-main);background:var(--surface);font:inherit;font-size:12px;text-align:left;cursor:pointer;}
+.appearance-swatches button[aria-checked="true"] {border-color:var(--accent-text);outline:1px solid var(--accent-text);}
+.appearance-swatch {width:24px;height:24px;border-radius:50%;border:1px solid #30263326;flex-shrink:0;}
+.appearance-palette small {display:block;color:var(--text-muted);font-size:12px;line-height:1.5;margin:12px 0;}
+.appearance-close {padding:8px 14px;min-height:36px;border:0;border-radius:10px;background:var(--accent);color:#302633;font:inherit;cursor:pointer;}
+.appearance-palette button:hover {box-shadow:0 0 0 1px var(--accent-text);}
+body .btn-primary:hover,body .btn-primary:active,body .cloud-auth button[type="submit"]:hover,
+body #view-cartoes .account-card-action-primary:hover,body .chip-filter.active:hover {
+ background:var(--accent)!important;color:#302633!important;border-color:var(--accent)!important;
+}
+body .theme-toggle-btn:hover {background:var(--surface-alt)!important;color:var(--accent-text)!important;}
+body .section-card::after,body .app-header::after,body .kpi-pill::after,
+body.dark-theme .section-card::after,body.dark-theme .app-header::after,body.dark-theme .kpi-pill::after {opacity:1!important;}
+body .card-header svg,body .view-tab svg,body .btn-primary svg {color:inherit!important;}
+body .pastel-date-input::-webkit-calendar-picker-indicator {filter:none;}
+body.dark-theme input,body.dark-theme select {color-scheme:dark;}
+.appearance-swatches button {min-height:44px;font-size:13px;}
+.appearance-swatches button[aria-checked="true"] .appearance-swatch::after {content:'✓';display:grid;place-items:center;height:100%;color:#302633;font-size:16px;font-weight:700;}
+/* Keep every existing entry action visible in the original narrow desktop column. */
+@media(min-width:701px) and (hover:hover) {
+ #tableEntradas {table-layout:fixed;width:100%;min-width:0;}
+ #tableEntradas .launch-select-cell {width:25px;min-width:25px;}
+ #tableEntradas .col-actions {width:82px;min-width:82px;}
+ #tableEntradas th:nth-child(3),#tableEntradas td:nth-child(3) {width:76px;}
+ #tableEntradas td {padding-inline:4px;overflow-wrap:anywhere;}
+ #tableEntradas .btn-edit-row,#tableEntradas .btn-delete-row,#tableEntradas .btn-launch-clipboard {padding-inline:4px;}
+}
+body::after {background-size:100% auto;}

@@ -1,0 +1,51 @@
+/* Phone reflow: no horizontal table journey, no reduced font sizes. */
+@media screen {
+ body .app-header::before {left:76px;right:auto;top:-27px;width:96px;height:54px;}
+ body .view-nav-tabs {display:flex;flex-wrap:wrap;overflow:visible;gap:6px;}
+ body .view-nav-tabs .view-tab {flex:1 1 auto;justify-content:center;font-size:.9375rem;min-height:42px;white-space:normal;}
+ body .view-nav-tabs .view-tab:last-child {flex-basis:100%;}
+ body .table-wrapper:has(.mobile-records)::before,body .table-wrapper:has(.compact-summary)::before {content:none;}
+ body .table-wrapper:has(.mobile-records),body .investment-history-table:has(.mobile-records) {overflow:visible;padding:0;max-height:none;}
+ body .planilha-invest-card > .investimentos-scroll {max-height:none;}
+ body .mobile-records,body #tableDailyInvestments.mobile-records {display:block;min-width:0;width:100%;max-width:100%;table-layout:auto;}
+ body .mobile-records > tbody,body .mobile-records > tfoot {display:block;width:100%;}
+ body .mobile-records > thead {display:block;margin:8px 0;}
+ body .mobile-records > thead > tr {display:flex;gap:8px;align-items:center;}
+ body .mobile-records > thead th {display:none;}
+ body .mobile-records > thead th:first-child {display:flex;align-items:center;gap:7px;width:auto!important;min-width:0!important;padding:5px!important;text-decoration:none!important;font-size:14px;}
+ body .mobile-records > thead th:first-child:has(input)::after {content:'Selecionar todos';white-space:nowrap;}
+ body .mobile-records > tbody > tr,body .mobile-records > tfoot > tr {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;
+  position:relative;padding:14px;margin:10px 0;border:1px solid var(--line);border-radius:14px;
+  background:var(--surface);width:100%;max-width:100%;box-sizing:border-box;
+ }
+ body .mobile-records > tbody > tr.launch-selected {border-color:var(--accent-text);background:var(--surface-soft);}
+ body .mobile-records tr > td {display:flex;flex-direction:column;gap:5px;border:0!important;border-radius:0!important;padding:0!important;min-width:0;width:auto!important;max-width:100%;white-space:normal;text-align:left!important;background:transparent!important;font-size:16px!important;line-height:1.5;overflow-wrap:break-word;}
+ body .mobile-records tr > td[data-label]::before {content:attr(data-label);font-size:13px;line-height:1.4;color:var(--text-muted);font-weight:500;}
+ body .mobile-records tr > td.mobile-record-title {grid-column:1/-1;padding:0 0 9px 27px!important;border-bottom:1px solid var(--line)!important;font-size:17px!important;font-weight:600;}
+ body .mobile-records tr > td.mobile-record-title::before,body .mobile-records tr > td.mobile-record-actions::before,body .mobile-records tr > td.mobile-record-select::before {content:none;}
+ body .mobile-records tr > td.mobile-record-select {position:absolute;top:19px;left:14px;width:22px!important;min-width:0!important;}
+ body .mobile-records tr > td.mobile-record-actions {grid-column:1/-1;flex-direction:row;justify-content:flex-end;align-items:center;gap:12px;min-width:0;}
+ body .mobile-records .daily-val-input {width:100%;max-width:100%;min-width:0;padding:9px 8px;font-size:16px;box-sizing:border-box;}
+ body .mobile-records .cat-tag {align-self:flex-start;white-space:normal;font-size:14px;}
+ body .mobile-records .btn-edit-row,body .mobile-records .btn-delete-row,body .mobile-records .btn-launch-clipboard {min-width:30px;min-height:34px;padding:6px;}
+ body .mobile-records tr > td[colspan] {grid-column:1/-1;}
+ body .compact-summary {min-width:0!important;width:100%;table-layout:fixed;}
+ body .compact-summary th,body .compact-summary td {white-space:normal;overflow-wrap:break-word;padding:9px 6px;}
+ body .compact-summary th:first-child {width:38%;}
+ body .compact-summary th:last-child {width:18%;}
+ body .daily-helper-text,body .launch-period-summary {font-size:14px;line-height:1.6;}
+ body .card-header h2 {font-size:21px;line-height:1.4;}
+ body .launch-period-controls input,body .daily-yield-range input,body .daily-date-picker input {font-size:16px;min-height:42px;}
+ body .card-header .btn-icon-add,body .btn-pastel {min-height:40px;font-size:15px;}
+ body .replenish-grid,body .summary-grid {grid-template-columns:1fr;}
+ body .appearance-palette {max-height:calc(100dvh - 32px);overflow:auto;}
+}
+@media screen {
+ body .mobile-records tr > td.mobile-record-title {grid-row:1;}
+ body .mobile-records tfoot td.mobile-record-title {padding-left:0!important;}
+ body .mobile-records tfoot td.mobile-record-select:empty {display:none;}
+}
+@media screen {
+ body .mobile-records tr > td[data-label]::before {font-size:14px;}
+}
