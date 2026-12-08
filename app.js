@@ -579,6 +579,30 @@ function cardPurchaseLedger(cardKey) {
   }
   return {purchases,warnings};
 }
+function retireDetailedInstallmentEditor() {
+  const affected=accountCardKeys().filter(key=>Object.values(appState.data).some(m=>{
+    const c=m.cartoes?.[key];return !c?.simpleInstallmentArchive && (c?.historicalPlans?.length || c?.manualInstallmentParts?.length || c?.manualInstallmentSources?.length);
+  }));
+  if(!affected.length)return false;
+  // Stage every monthly balance before removing active detailed schedules.
+  // The original fields stay in the archive; ordinary card purchases are untouched.
+  const staged=[];
+  for(const key of affected)for(const [month,data] of Object.entries(appState.data)){
+    const card=data.cartoes?.[key];if(!card||card.simpleInstallmentArchive)continue;
+    const statement=cardInstallmentStatement(month,key);
+    const automatic=statement.entries.filter(e=>e.kind==='automatic').reduce((n,e)=>n+e.cents,0);
+    staged.push({card,cents:statement.totalCents-automatic});
+  }
+  for(const {card,cents} of staged){
+    card.simpleInstallmentArchive={version:1,originalManual:card.parcelasAnteriores};
+    for(const field of ['historicalPlans','manualInstallmentParts','manualInstallmentSources']){
+      if(Object.hasOwn(card,field)){card.simpleInstallmentArchive[field]=structuredClone(card[field]);delete card[field];}
+    }
+    card.parcelasAnteriores=cents/100;
+  }
+  return true;
+}
+
 function cardHistoricalPlans(cardKey) {
   const seen=new Set(),plans=[];
   for(const [storageMonth,data] of Object.entries(appState.data)) for(const plan of data.cartoes?.[cardKey]?.historicalPlans||[]){
@@ -1135,17 +1159,17 @@ window.promptChangeCardDebtor = function(cardKey, itemId, ev) {
 };
 
 window.editParcelasAnteriores = function(cardKey) {
-  const monthObj = getMonthData();
-  const card = monthObj.cartoes[cardKey];
-  const input = prompt('Editar somente o valor manual de Parcelas Anteriores (R$):', Number(card.parcelasAnteriores).toFixed(2).replace('.', ','));
-  if (input === null) return;
-  const parsed = parseFloat(input.replace('R$', '').replace(/\./g, '').replace(',', '.').trim());
-  if (!isNaN(parsed) && parsed >= 0) {
-    card.parcelasAnteriores = parsed;
-    syncCreditCardsToNextMonth(appState.currentMonth);
-    saveToStorage();
-    renderAll();
-  }
+  const owner=window.MAGIC_BOOTSTRAP.userId,month=appState.currentMonth;
+  if(!window.MagicCloud.canEdit(owner))return;
+  const card=getMonthData().cartoes[cardKey];if(!card)return;
+  const input=prompt('Parcelas Anteriores — valor manual (R$). As parcelas automáticas das compras são somadas separadamente:',Number(card.parcelasAnteriores).toFixed(2).replace('.',','));
+  if(input===null||owner!==window.MAGIC_BOOTSTRAP.userId||!window.MagicCloud.canEdit(owner)||appState.data[month]?.cartoes?.[cardKey]!==card)return;
+  let value=input.replace(/R\$/gi,'').replace(/\s/g,'');
+  if(value.includes(','))value=value.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(?:\.\d{3})+$/.test(value))value=value.replace(/\./g,'');
+  if(!/^\d+(?:\.\d{1,2})?$/.test(value)||!Number.isSafeInteger(Math.round(Number(value)*100))){alert('Informe um valor válido, como 264,99.');return;}
+  card.parcelasAnteriores=Math.round(Number(value)*100)/100;
+  syncCreditCardsToNextMonth(month);saveToStorage();renderAll();
 };
 
 window.openCardTitlePopover = function(ev, cardKey, itemId) {
@@ -2031,6 +2055,7 @@ window.pasteLaunch = function(section, cardKey, following = false) {
 };
 
 function renderAll(highlightId = null) {
+  const retiredDetails=retireDetailedInstallmentEditor();
   syncAllMonthsWithDailyInvestments();
   const monthObj = getMonthData();
   const fin = calculateCascadingFinancials(appState.currentMonth);
@@ -2062,6 +2087,7 @@ function renderAll(highlightId = null) {
   renderClipboardButtons();
   window.MagicAnalysis?.render();
   window.MagicAppearance?.render();
+  if(retiredDetails)saveToStorage();
 }
 
 function renderPlanilhaTab(monthObj, fin, highlightId) {
@@ -2490,8 +2516,8 @@ function renderCartoesTab(monthObj, highlightId) {
         <div class="card-title-group"><h2>${escapeHtml(cardDisplayName(key))}${config.archived ? ' · Arquivado' : ''}</h2></div>
         <div class="account-card-controls"></div>
       </div>
-      <div class="parcelas-anteriores-bar"><button type="button" class="card-installment-label" aria-haspopup="dialog" title="Ver compras e parcelas">Parcelas anteriores (${getMonthLabel(appState.currentMonth)})</button>
-        <button type="button" class="btn-edit-row account-card-manual" title="Ver extrato e origem das parcelas" aria-haspopup="dialog">${formatBRL(total.parcelasAnteriores)}</button></div>
+      <div class="parcelas-anteriores-bar"><button type="button" class="card-installment-label" title="Editar valor manual de Parcelas Anteriores">Parcelas anteriores (${getMonthLabel(appState.currentMonth)})</button>
+        <button type="button" class="btn-edit-row account-card-manual" title="Editar valor manual de Parcelas Anteriores">${formatBRL(total.parcelasAnteriores)}</button></div>
       <div class="table-wrapper saidas-scroll"><table class="pastel-table"><thead><tr>
         <th>Dia</th><th>Referência</th><th>Categoria</th><th>Quem deve?</th><th>Valor</th><th></th>
       </tr></thead><tbody></tbody></table></div>
@@ -2528,9 +2554,9 @@ function renderCartoesTab(monthObj, highlightId) {
     }
     controls.insertBefore(pasteButton, controls.children[1] || null);
     panel.querySelector('.account-card-manual').onclick = () => {
-      window.openCardInstallmentStatement(key);
+      window.editParcelasAnteriores(key);
     };
-    panel.querySelector('.card-installment-label').onclick = () => window.openCardInstallmentStatement(key);
+    panel.querySelector('.card-installment-label').onclick = () => window.editParcelasAnteriores(key);
     const tbody = panel.querySelector('tbody');
     const category = appState.filterCardCategoria || 'all';
     const person = appState.filterCardMarcos || 'all';
@@ -3375,191 +3401,22 @@ function renderInvestmentsChart(investimentos, totalInvestimentos) {
 
 
 function renderInvestimentosPieChart(investimentos) {
-  const canvas = document.getElementById('tabInvestmentsPieChart');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-
-  const rawInvestments = (investimentos && investimentos.length > 0)
-    ? investimentos
-    : (appState.dailyInvestments || []);
-
-  // Ordena do maior valor / maior porcentagem primeiro para o menor
-  const validInvestments = [...rawInvestments].sort((a, b) => (Number(b.valor) || 0) - (Number(a.valor) || 0));
-
-  const labels = validInvestments.map(i => i.nome || i.instituicao);
-  const values = validInvestments.map(i => Number(i.valor) || 0);
-
-  // Paleta harmoniosa em tons pastel marcantes para os bancos
-  const paletteMap = {
-    'nubank 120': '#A855F7',
-    'nubank 130': '#C084FC',
-    'mercado livre': '#FBBF24',
-    'mercado pago': '#10B981',
-    'xp': '#3B82F6'
-  };
-
-  const defaultColors = ['#A855F7', '#C084FC', '#FBBF24', '#10B981', '#3B82F6', '#EC4899', '#F97316'];
-  const backgroundColors = labels.map((name, idx) => {
-    const key = (name || '').toLowerCase().trim();
-    return paletteMap[key] || defaultColors[idx % defaultColors.length];
-  });
-
-  const isDark = document.body.classList.contains('dark-theme');
-  const legendColor = isDark ? '#FFFFFF' : '#3A3347';
-  const dlColor = isDark ? '#FFFFFF' : '#2E1F47';
-  const dlBg = isDark ? 'rgba(20, 13, 18, 0.92)' : 'rgba(255, 255, 255, 0.85)';
-  const dlBorderColor = isDark ? 'rgba(236, 72, 153, 0.65)' : 'transparent';
-  const dlBorderWidth = isDark ? 1 : 0;
-  const dlDisplay = isDark ? 'auto' : true;
-  const sliceBorderColor = isDark ? '#181116' : '#FFFFFF';
-
-  if (tabInvestmentsPieChartInstance) {
-    tabInvestmentsPieChartInstance.data.labels = labels;
-    tabInvestmentsPieChartInstance.data.datasets[0].data = values;
-    tabInvestmentsPieChartInstance.data.datasets[0].backgroundColor = backgroundColors;
-    tabInvestmentsPieChartInstance.data.datasets[0].borderColor = sliceBorderColor;
-    if (tabInvestmentsPieChartInstance.options?.plugins?.legend?.labels) {
-      tabInvestmentsPieChartInstance.options.plugins.legend.labels.color = legendColor;
-    }
-    if (tabInvestmentsPieChartInstance.options?.plugins?.datalabels) {
-      tabInvestmentsPieChartInstance.options.plugins.datalabels.color = dlColor;
-      tabInvestmentsPieChartInstance.options.plugins.datalabels.backgroundColor = dlBg;
-      tabInvestmentsPieChartInstance.options.plugins.datalabels.borderColor = dlBorderColor;
-      tabInvestmentsPieChartInstance.options.plugins.datalabels.borderWidth = dlBorderWidth;
-      tabInvestmentsPieChartInstance.options.plugins.datalabels.display = dlDisplay;
-    }
-    tabInvestmentsPieChartInstance.update();
-    return;
-  }
-
-  tabInvestmentsPieChartInstance = new Chart(ctx, {
-    type: 'pie',
-    plugins: typeof ChartDataLabels !== 'undefined' ? [ChartDataLabels] : [],
-    data: {
-      labels,
-      datasets: [{
-        data: values,
-        backgroundColor: backgroundColors,
-        borderColor: sliceBorderColor,
-        borderWidth: 3,
-        hoverBorderColor: '#FFFFFF',
-        hoverBorderWidth: 4,
-        hoverOffset: 26 // Efeito de ir pra frente ao passar o mouse!
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: {
-        animateRotate: true,
-        animateScale: true,
-        duration: 850,
-        easing: 'easeOutQuart'
-      },
-      layout: {
-        padding: 16
-      },
-      plugins: {
-        // Legenda na parte inferior: exibe os nomes dos bancos + porcentagem e as cores correspondentes
-        legend: {
-          display: true,
-          position: 'bottom',
-          labels: {
-            usePointStyle: true,
-            pointStyle: 'circle',
-            padding: 14,
-            boxWidth: 8,
-            boxHeight: 8,
-            color: legendColor,
-            font: {
-              family: "'Plus Jakarta Sans', sans-serif",
-              size: 11,
-              weight: '700'
-            },
-            generateLabels: function(chart) {
-              const darkNow = document.body.classList.contains('dark-theme');
-              const data = chart.data;
-              if (data.labels.length && data.datasets.length) {
-                const dataArr = data.datasets[0].data;
-                const sum = dataArr.reduce((a, b) => a + (Number(b) || 0), 0);
-                return data.labels.map((label, i) => {
-                  const bg = data.datasets[0].backgroundColor[i];
-                  const val = Number(dataArr[i]) || 0;
-                  const pct = sum > 0 ? ((val / sum) * 100).toFixed(1).replace('.', ',') : '0,0';
-                  return {
-                    text: `${label} (${pct}%)`,
-                    fillStyle: bg,
-                    strokeStyle: bg,
-                    fontColor: darkNow ? '#FFFFFF' : '#3A3347',
-                    lineWidth: 0,
-                    hidden: isNaN(dataArr[i]) || chart.getDatasetMeta(0).data[i].hidden,
-                    index: i
-                  };
-                });
-              }
-              return [];
-            }
-          }
-        },
-        // Na fatia: SOMENTE A PORCENTAGEM APARENTE
-        datalabels: {
-          display: dlDisplay,
-          color: dlColor,
-          backgroundColor: dlBg,
-          borderColor: dlBorderColor,
-          borderWidth: dlBorderWidth,
-          borderRadius: 6,
-          padding: { top: 3, bottom: 3, left: 6, right: 6 },
-          font: {
-            family: "'Plus Jakarta Sans', sans-serif",
-            weight: '800',
-            size: 11
-          },
-          formatter: (value, context) => {
-            const dataArr = context.chart.data.datasets[0].data;
-            const sum = dataArr.reduce((a, b) => a + (Number(b) || 0), 0);
-            if (!sum || sum === 0) return '';
-            const pct = (value / sum) * 100;
-            if (pct < 2.5) return '';
-            return pct.toFixed(1).replace('.', ',') + '%';
-          }
-        },
-        // Ao passar o mouse: Abre todas as informaÃ§Ãµes detalhadas (Nome do Banco, Saldo e Porcentagem)
-        tooltip: {
-          enabled: true,
-          backgroundColor: 'rgba(46, 31, 71, 0.94)',
-          titleColor: '#FFFFFF',
-          titleFont: {
-            family: "'Plus Jakarta Sans', sans-serif",
-            size: 13,
-            weight: '700'
-          },
-          bodyColor: '#F3E8FF',
-          bodyFont: {
-            family: "'Plus Jakarta Sans', sans-serif",
-            size: 12,
-            weight: '500'
-          },
-          padding: 12,
-          cornerRadius: 10,
-          boxPadding: 4,
-          displayColors: true,
-          callbacks: {
-            title: function(tooltipItems) {
-              return tooltipItems[0].label;
-            },
-            label: function(context) {
-              const val = Number(context.raw) || 0;
-              const dataArr = context.chart.data.datasets[0].data;
-              const sum = dataArr.reduce((a, b) => a + (Number(b) || 0), 0);
-              const pct = sum > 0 ? ((val / sum) * 100).toFixed(1).replace('.', ',') : '0,0';
-              return [
-                "Valor: " + formatBRL(val),
-                "Porcentagem: " + pct + "% do total investido"
-              ];
-            }
-          }
-        }
+  const canvas=document.getElementById('tabInvestmentsPieChart');if(!canvas)return;
+  const raw=investimentos?.length?investimentos:(appState.dailyInvestments||[]);
+  const rows=[...raw].sort((a,b)=>(Number(b.valor)||0)-(Number(a.valor)||0));
+  const labels=rows.map(i=>i.nome||i.instituicao||'Investimento'),values=rows.map(i=>Number(i.valor)||0);
+  const palette=['#C084FC','#A855F7','#FBBF24','#10B981','#3B82F6','#EC4899','#F97316'];
+  const colors=labels.map((_,i)=>palette[i%palette.length]);
+  if(tabInvestmentsPieChartInstance){tabInvestmentsPieChartInstance.data.labels=labels;tabInvestmentsPieChartInstance.data.datasets[0].data=values;tabInvestmentsPieChartInstance.data.datasets[0].backgroundColor=colors;tabInvestmentsPieChartInstance.update();return;}
+  const dark=document.body.classList.contains('dark-theme'),text=dark?'#F4F0F7':'#302A35';
+  tabInvestmentsPieChartInstance=new Chart(canvas.getContext('2d'),{
+    type:'bar',plugins:typeof ChartDataLabels!=='undefined'?[ChartDataLabels]:[],
+    data:{labels,datasets:[{label:'Valor investido',data:values,backgroundColor:colors,borderRadius:5,maxBarThickness:65}]},
+    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:24,right:8}},
+      scales:{x:{grid:{display:false},ticks:{color:text,autoSkip:false,maxRotation:0,font:{size:11},callback:function(value){const name=this.getLabelForValue(value);return name.length>15?name.match(/.{1,15}(?:\s|$)|.{1,15}/g):name;}}},y:{beginAtZero:true,ticks:{color:text,callback:value=>formatBRL(value)},grid:{color:dark?'#45404D':'#E9E5EB'}}},
+      plugins:{legend:{display:false},
+        datalabels:{anchor:'end',align:'end',color:text,font:{size:11,weight:'600'},formatter:(value,context)=>{const sum=context.chart.data.datasets[0].data.reduce((a,b)=>a+b,0);return sum>0?(value/sum*100).toFixed(1).replace('.',',')+'%':'';}},
+        tooltip:{callbacks:{label:context=>{const sum=context.dataset.data.reduce((a,b)=>a+b,0);return formatBRL(context.raw)+' · '+(sum>0?context.raw/sum*100:0).toFixed(1).replace('.',',')+'%';}}}
       }
     }
   });
@@ -6724,6 +6581,7 @@ window.toggleDarkTheme = function() {
 };
 
 function startMagicApp() {
+  const retiredDetailsAtStart=retireDetailedInstallmentEditor();
   applySavedTheme();
   if (window.lucide) lucide.createIcons();
   setupCursorSparkleTrail();
@@ -6761,6 +6619,7 @@ function startMagicApp() {
   }
   renderSavedChatHistory();
   initDiskDatabaseSync();
+  if(retiredDetailsAtStart)saveToStorage();
 
   // Controle do Miniplayer Flutuante da Luna (abre ao clicar no símbolo do site no canto superior esquerdo)
   const lunaMiniplayer = document.getElementById('lunaMiniplayer');

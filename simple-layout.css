@@ -1,0 +1,24 @@
+/* Requested simplification. Hidden legacy widgets retain their IDs and calculations. */
+body .magic-retired-block {display:none!important;}
+body::before,body::after,
+body .app-header::before,body .app-header::after,
+body .section-card::before,body .section-card::after,
+body .kpi-pill::before,body .kpi-pill::after,
+body .magic-brand-wrapper::before,body .magic-brand-wrapper::after {
+ content:none!important;display:none!important;background:none!important;border:0!important;
+}
+body .cursor-sparkle,body .cloud-auth>img,
+body [data-lucide="sparkles"],body .lucide-sparkles,body .lucide-star {display:none!important;}
+body .section-card,body .app-header {border:1px solid var(--line,#e5dfe8)!important;}
+body .magic-brand-wrapper {gap:12px;}
+body .magic-wordmark {font:700 25px 'Quicksand',Arial,sans-serif;color:var(--accent-text);}
+body #btnOpenLunaLogo {width:auto;height:auto;min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;color:var(--accent-text);background:var(--surface);box-shadow:none;transform:none;}
+body .planilha-bottom-row {grid-template-columns:minmax(0,1fr);}
+body .compact-replenishment .replenish-tracker-box {margin:0;}
+body .compact-replenishment {margin-bottom:20px;}
+body .credit-sync-banner {margin-bottom:18px;}
+body .card-installment-status:empty {display:none;}
+body .historical-plan-timing {font-size:13px;color:var(--text-muted);line-height:1.5;}
+body .historical-plan-timing.is-outside {color:var(--accent-text);font-weight:600;}
+body .card-installment-label {font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0;cursor:pointer;}
+body .card-installment-label:hover {text-decoration:underline;}
