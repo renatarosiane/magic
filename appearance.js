@@ -12,57 +12,68 @@ window.MagicAppearance = (() => {
   };
   const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
   let owner, popup, trigger;
-  const normalize = value => Object.hasOwn(colors,value) ? value : 'pink';
+  const normalize=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value.toUpperCase():Object.hasOwn(colors,value)?value:'pink';
+  const luminance=hex=>{const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
+  const resolve=value=>{const key=normalize(value);return colors[key]||{name:'Sua cor',accent:key,ink:mix(key,'#202020',.72),hue:0};};
   const dark = () => document.body.classList.contains('dark-theme');
   function apply() {
-    const key=normalize(appState.accentTheme),color=colors[key],body=document.body;
+    const key=normalize(appState.accentTheme),color=resolve(key),body=document.body;
     body.dataset.accent=key;
     body.style.setProperty('--accent',color.accent);
     body.style.setProperty('--accent-ink',color.ink);
     body.style.setProperty('--accent-hue',color.hue);
-    const night=dark();
-    body.style.setProperty('--line',mix(color.accent,night?'#25282D':'#FFFFFF',night?.60:.35));
-    body.style.setProperty('--surface',night?mix(color.accent,'#181B20',.96):'#FFFFFF');
-    body.style.setProperty('--surface-alt',mix(color.accent,night?'#202329':'#FFFFFF',night?.92:.90));
-    body.style.setProperty('--surface-soft',mix(color.accent,night?'#23262C':'#FFFFFF',night?.90:.94));
-    body.style.setProperty('--row-highlight-bg',mix(color.accent,night?'#1A1D22':'#FFFFFF',night?.75:.72));
-    body.style.setProperty('--page-bg',night?mix(color.accent,'#111318',.98):'#FFFFFF');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',night?mix(color.accent,'#111318',.98):color.accent);
+    const night=dark(),readableAccent=night&&luminance(color.accent)<.20?mix(color.accent,'#FFFFFF',.65):color.accent;
+    body.style.setProperty('--accent-text',night?readableAccent:color.ink);
+    body.style.setProperty('--on-accent',(luminance(color.accent)+.05)/(luminance('#302633')+.05)>=1.05/(luminance(color.accent)+.05)?'#302633':'#FFFFFF');
+    for(const name of ['pink','mint','lavender','peach','sky','yellow'])body.style.setProperty('--pastel-'+name+'-deep',night?readableAccent:color.ink);
+    body.style.setProperty('--line',mix(mix(night?readableAccent:color.accent,color.ink,night?0:.15),night?'#282828':'#FFFFFF',night?.60:.35));
+    body.style.setProperty('--surface',night?mix(color.accent,'#181818',.94):'#FFFFFF');
+    body.style.setProperty('--surface-alt',mix(color.accent,night?'#242424':'#FFFFFF',night?.88:.90));
+    body.style.setProperty('--surface-soft',mix(color.accent,night?'#282828':'#FFFFFF',night?.87:.94));
+    body.style.setProperty('--row-highlight-bg',mix(color.accent,night?'#181818':'#FFFFFF',night?.75:.72));
+    body.style.setProperty('--page-bg',night?mix(color.accent,'#101010',.97):'#FFFFFF');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',night?mix(color.accent,'#101010',.97):color.accent);
     body.style.setProperty('--decoration-hue',(color.hue-335)+'deg');
     for(const button of popup?.querySelectorAll('[data-color]')||[])button.setAttribute('aria-checked',String(button.dataset.color===key));
-    if(trigger)trigger.title='Personalizar cores — '+color.name;
+    if(trigger)trigger.title='Personalizar cores do Magic';
+    const custom=popup?.querySelector('.theme-custom-color'),hex=popup?.querySelector('.custom-color-hex input');
+    if(custom)custom.value=color.accent;if(hex&&document.activeElement!==hex)hex.value=color.accent;
     document.querySelectorAll('.cat-bar-fill').forEach((bar,index)=>bar.style.setProperty('--bar-tone',mix(color.accent,night?'#FFFFFF':color.ink,(index%5)*.12)));
     restyleCharts();
   }
   function close(){popup?.remove();popup=null;trigger?.setAttribute('aria-expanded','false');}
+  function chooseColor(value,persist,paletteOwner){
+    if(window.MAGIC_BOOTSTRAP.userId!==paletteOwner||!window.MagicCloud.canEdit(paletteOwner)){close();return;}
+    appState.accentTheme=normalize(value);apply();
+    if(persist){try{localStorage.setItem(accountPreferenceKey('accentTheme'),appState.accentTheme);}catch{}saveToStorage();}
+  }
   function open(){
     if(popup){close();return;}
-    popup=document.createElement('div');popup.className='appearance-palette';popup.setAttribute('role','dialog');popup.setAttribute('aria-label','Cor principal do Magic');
-    const title=document.createElement('strong');title.textContent='Sua cor favorita';popup.append(title);
-    const group=document.createElement('div');group.className='appearance-swatches';group.setAttribute('role','radiogroup');group.setAttribute('aria-label','Cores pastel');
-    for(const [key,color]of Object.entries(colors)){
-      const button=document.createElement('button');button.type='button';button.dataset.color=key;button.setAttribute('role','radio');button.setAttribute('aria-checked',String(key===normalize(appState.accentTheme)));
-      const swatch=document.createElement('span');swatch.className='appearance-swatch';swatch.style.backgroundColor=color.accent;swatch.setAttribute('aria-hidden','true');
-      const label=document.createElement('span');label.textContent=color.name;button.append(swatch,label);
-      button.onclick=()=>{
-        if(window.MAGIC_BOOTSTRAP.userId!==owner||!window.MagicCloud.canEdit(owner)){close();return;}
-        appState.accentTheme=key;
-        try{localStorage.setItem(accountPreferenceKey('accentTheme'),key);}catch{}
-        apply();saveToStorage();
-      };
-      button.onkeydown=event=>{
-        if(!['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home','End'].includes(event.key))return;
-        event.preventDefault();const nodes=[...group.children],index=nodes.indexOf(button);
-        const next=event.key==='Home'?0:event.key==='End'?nodes.length-1:(index+(['ArrowRight','ArrowDown'].includes(event.key)?1:-1)+nodes.length)%nodes.length;
-        nodes[next].focus();nodes[next].click();
-      };
-      group.append(button);
+    const paletteOwner=owner,current=resolve(appState.accentTheme);
+    popup=document.createElement('div');popup.className='appearance-palette custom-color-palette';popup.setAttribute('role','dialog');popup.setAttribute('aria-label','Personalizar cores do Magic');
+    const title=document.createElement('strong');title.textContent='Personalize seu Magic';popup.append(title);
+    const hint=document.createElement('p');hint.textContent='Escolha uma cor e veja o site acompanhar.';popup.append(hint);
+    const preview=document.createElement('div');preview.className='theme-color-preview';preview.innerHTML='<span>Magic</span><span class="theme-preview-lines" aria-hidden="true"><i></i><i></i><i></i></span>';popup.append(preview);
+    const pickerLabel=document.createElement('label');pickerLabel.className='custom-color-picker';const pickerText=document.createElement('span');pickerText.textContent='Toque para escolher sua cor';
+    const picker=document.createElement('input');picker.type='color';picker.value=current.accent;picker.className='theme-custom-color';picker.setAttribute('aria-label','Escolher qualquer cor');pickerLabel.append(picker,pickerText);popup.append(pickerLabel);
+    const hexLabel=document.createElement('label');hexLabel.className='custom-color-hex';const hexText=document.createElement('span');hexText.textContent='Código da cor';
+    const hex=document.createElement('input');hex.type='text';hex.value=current.accent;hex.maxLength=7;hex.spellcheck=false;hex.autocomplete='off';hex.setAttribute('aria-label','Código hexadecimal da cor');hexLabel.append(hexText,hex);popup.append(hexLabel);
+    const valid=value=>/^#[0-9a-f]{6}$/i.test(value);
+    picker.oninput=()=>chooseColor(picker.value,false,paletteOwner);picker.onchange=()=>chooseColor(picker.value,true,paletteOwner);
+    hex.oninput=()=>{hex.removeAttribute('aria-invalid');if(valid(hex.value))chooseColor(hex.value,false,paletteOwner);};
+    hex.onchange=()=>{if(valid(hex.value))chooseColor(hex.value,true,paletteOwner);};
+    hex.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();if(valid(hex.value))chooseColor(hex.value,true,paletteOwner);else hex.setAttribute('aria-invalid','true');}};
+    const group=document.createElement('div');group.className='appearance-swatches';group.setAttribute('role','radiogroup');group.setAttribute('aria-label','Amostras de cores');
+    for(const [index,[key,color]] of Object.entries(colors).entries()){
+      const button=document.createElement('button');button.type='button';button.dataset.color=key;button.setAttribute('role','radio');button.setAttribute('aria-label','Aplicar amostra '+(index+1));button.setAttribute('aria-checked',String(normalize(appState.accentTheme)===key));button.title=color.accent;
+      const swatch=document.createElement('span');swatch.className='appearance-swatch';swatch.style.backgroundColor=color.accent;swatch.setAttribute('aria-hidden','true');button.append(swatch);
+      button.onclick=()=>chooseColor(key,true,paletteOwner);
+      button.onkeydown=event=>{if(!['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home','End'].includes(event.key))return;event.preventDefault();const nodes=[...group.children],i=nodes.indexOf(button),n=event.key==='Home'?0:event.key==='End'?nodes.length-1:(i+(['ArrowRight','ArrowDown'].includes(event.key)?1:-1)+nodes.length)%nodes.length;nodes[n].focus();nodes[n].click();};group.append(button);
     }
     popup.append(group);
-    const note=document.createElement('small');note.textContent='A cor fica salva nesta conta e também funciona no modo escuro.';popup.append(note);
-    const done=document.createElement('button');done.type='button';done.className='appearance-close';done.textContent='Pronto';done.onclick=()=>{close();trigger.focus();};popup.append(done);
-    document.body.append(popup);trigger.setAttribute('aria-expanded','true');position();
-    popup.querySelector('[aria-checked="true"]').focus({preventScroll:true});
+    const note=document.createElement('small');note.textContent='Sua escolha fica salva nesta conta, nos modos claro e escuro.';popup.append(note);
+    const done=document.createElement('button');done.type='button';done.className='appearance-close';done.textContent='Pronto';done.onclick=()=>{if(!valid(hex.value)){hex.setAttribute('aria-invalid','true');hex.focus();return;}chooseColor(appState.accentTheme,true,paletteOwner);close();trigger.focus();};popup.append(done);
+    document.body.append(popup);trigger.setAttribute('aria-expanded','true');apply();position();picker.focus({preventScroll:true});
   }
   function position(){
     if(!popup||!trigger)return;
@@ -96,20 +107,21 @@ window.MagicAppearance = (() => {
   }
   function restyleCharts(){
     if(!window.Chart)return;
-    const accent=colors[normalize(appState.accentTheme)].accent;
-    const isDark=dark(),text=isDark?'#F5F3F7':'#342C38',grid=isDark?'#45404D':'#E9E5EB';
+    const isDark=dark(),base=resolve(appState.accentTheme).accent,accent=isDark&&luminance(base)<.20?mix(base,'#FFFFFF',.65):base;
+    const text=isDark?'#F5F3F7':'#342C38',grid=getComputedStyle(document.body).getPropertyValue('--line').trim();
     for(const chart of Object.values(Chart.instances)){
       const key=accent+':'+isDark;
 
       chart.$appearanceKey=key;
+      if(chart.options.plugins?.tooltip){const tooltip=chart.options.plugins.tooltip;tooltip.backgroundColor=getComputedStyle(document.body).getPropertyValue('--surface').trim();tooltip.titleColor=text;tooltip.bodyColor=text;tooltip.borderColor=grid;tooltip.borderWidth=1;}
       if(chart.options.plugins?.legend?.labels)chart.options.plugins.legend.labels.color=text;
-      if(chart.options.plugins?.datalabels){chart.options.plugins.datalabels.color=text;chart.options.plugins.datalabels.backgroundColor=isDark?'#2A2530':'#FFFFFF';}
+      if(chart.options.plugins?.datalabels){chart.options.plugins.datalabels.color=text;chart.options.plugins.datalabels.backgroundColor=getComputedStyle(document.body).getPropertyValue('--surface').trim();}
       for(const scale of Object.values(chart.options.scales||{})){if(scale.ticks)scale.ticks.color=text;if(scale.grid)scale.grid.color=grid;}
       if(['line','bar'].includes(chart.config.type))chart.data.datasets.forEach((dataset,index)=>{
-        const tone=chart.data.datasets.length===1?(chart.config.type==='line'&&!isDark?mix(accent,colors[normalize(appState.accentTheme)].ink,.45):accent):mix(accent,isDark?'#FFFFFF':colors[normalize(appState.accentTheme)].ink,Math.min(.65,index*.18));
+        const tone=chart.data.datasets.length===1?(chart.config.type==='line'&&!isDark?mix(accent,resolve(appState.accentTheme).ink,.45):accent):mix(accent,isDark?'#FFFFFF':resolve(appState.accentTheme).ink,Math.min(.65,index*.18));
         dataset.borderColor=tone;
         if(chart.config.type==='line'){dataset.pointBackgroundColor=tone;dataset.pointBorderColor=tone;}
-        dataset.backgroundColor=chart.config.type==='bar'?dataset.data.map((_,i)=>mix(accent,isDark?'#FFFFFF':colors[normalize(appState.accentTheme)].ink,Math.min(.55,i*.12))):tone+'30';
+        dataset.backgroundColor=chart.config.type==='bar'?dataset.data.map((_,i)=>mix(accent,isDark?'#FFFFFF':resolve(appState.accentTheme).ink,Math.min(.55,i*.12))):tone+'30';
       });
       chart.update('none');
     }
@@ -127,7 +139,7 @@ window.MagicAppearance = (() => {
   document.addEventListener('click',event=>{if(popup&&!popup.contains(event.target)&&!trigger.contains(event.target))close();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&popup){close();trigger.focus();}});
   addEventListener('resize',position);
-  return {render,apply,normalize,colors,annotate,close,refreshCharts:restyleCharts};
+  return {render,apply,normalize,resolve,colors,annotate,close,refreshCharts:restyleCharts};
 })();
 
 

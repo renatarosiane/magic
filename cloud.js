@@ -1,4 +1,4 @@
-import { validateSnapshot, isEmptySnapshot, errorMessage } from './core.js?v=rows_v1';
+import { validateSnapshot, isEmptySnapshot, errorMessage } from './core.js?v=custom_palette_v3';
 
 const config = window.MAGIC_CONFIG || {};
 const $ = id => document.getElementById(id);
@@ -122,7 +122,7 @@ async function boot(payload) {
   document.body.classList.remove('cloud-locked');
   if (!started) {
     const script = document.createElement('script');
-    script.src = './app.js?v=rows_v1';
+    script.src = './app.js?v=custom_palette_v3';
     await new Promise((resolve, reject) => { script.onload = resolve; script.onerror = reject; document.body.appendChild(script); });
     window.MagicApp.start();
     started = true;
