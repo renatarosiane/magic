@@ -26,8 +26,10 @@
   <link rel="stylesheet" href="simple-layout.css?v=simple_v1" />
   <link rel="stylesheet" href="row-order.css?v=hover_points_v6" />
   <script src="row-order.js?v=hover_points_v6"></script>
-  <link rel="stylesheet" href="theme-complete.css?v=hover_points_v6" />
+  <link rel="stylesheet" href="theme-complete.css?v=month_summary_v7" />
   <link rel="stylesheet" href="heading-font.css?v=rounded_brand_v2" />
+  <link rel="stylesheet" href="login-theme.css?v=login_gate_v1" />
+  <script src="login-theme.js?v=login_gate_v1" defer></script>
   <link rel="manifest" href="manifest.webmanifest?v=star_v1" />
   <meta name="theme-color" content="#DB2777" />
   <link rel="apple-touch-icon" href="magic-star.png?v=star_v1" />
@@ -36,13 +38,12 @@
   <div id="cloudBar" class="cloud-bar" hidden><span id="cloudAccount"></span><strong id="cloudStatus"></strong><button type="button" id="cloudRetry">Sincronizar</button><button type="button" id="cloudBackup">Baixar backup</button><button type="button" id="cloudRestore">Importar backup</button><button type="button" id="cloudLogout">Sair</button></div>
   <div id="cloudNotice" class="cloud-notice" role="status" hidden></div>
   <section id="cloudLogin" class="cloud-auth card-pastel" aria-labelledby="cloudTitle">
-    <img src="magic-star.png?v=star_v1" alt="" /><h1 id="cloudTitle">Seu Magic, em qualquer lugar </h1>
-    <p>Entre para acessar seus cartões, investimentos e histórico.</p>
+    <div class="login-heading"><h1 id="cloudTitle">Magic</h1><button type="button" id="loginThemeToggle" aria-label="Ativar modo noturno" aria-pressed="false"></button></div>
     <form id="cloudLoginForm"><label for="cloudEmail">E-mail</label><input id="cloudEmail" type="email" autocomplete="username" required />
     <label for="cloudPassword">Senha</label><input id="cloudPassword" type="password" autocomplete="current-password" required />
     <button id="cloudSubmit" type="submit" disabled>Entrar</button></form>
-    <button id="cloudSignup" type="button" disabled>Primeiro acesso? Criar minha conta</button>
-    <button id="cloudForgot" type="button" disabled>Esqueci minha senha</button>
+    <div class="login-secondary-actions"><button id="cloudSignup" type="button" disabled>Primeiro acesso? Solicitar acesso</button>
+    <button id="cloudForgot" type="button" disabled>Esqueci minha senha</button></div>
     <p id="cloudAuthMessage" role="status">Conectando…</p>
   </section>
   <section id="cloudWelcome" class="cloud-auth card-pastel" hidden><h2>Bem-vinda ao seu Magic </h2>
@@ -808,9 +809,10 @@
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
   <script src="analysis.js?v=hover_points_v6"></script>
-  <script type="module" src="cloud.js?v=hover_points_v6"></script>
+  <script type="module" src="cloud.js?v=login_gate_v1"></script>
 </body>
 </html>
+
 
 
 

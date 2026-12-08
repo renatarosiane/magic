@@ -174,33 +174,26 @@ $('cloudLoginForm').addEventListener('submit', async event => {
   $('cloudSubmit').disabled = true;
   try {
     const credentials = { email: $('cloudEmail').value.trim(), password: $('cloudPassword').value };
-    if (signupMode && credentials.password.length < 8) throw new Error('Escolha uma senha com pelo menos 8 caracteres.');
-    const { data, error } = signupMode
-      ? await client.auth.signUp({ ...credentials, options: { emailRedirectTo: location.href.split('#')[0] } })
-      : await client.auth.signInWithPassword(credentials);
+    const { data, error } = await client.auth.signInWithPassword(credentials);
     $('cloudPassword').value = '';
     if (error) throw error;
     if (data.session) await enter(data.session);
     else {
-      signupMode = false;
-      $('cloudSubmit').textContent = 'Entrar';
-      $('cloudSignup').textContent = 'Primeiro acesso? Criar minha conta';
-      $('cloudAuthMessage').textContent = 'Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre com sua senha.';
+      $('cloudAuthMessage').textContent = 'Não foi possível iniciar a sessão. Tente entrar novamente.';
     }
   } catch (error) {
     $('cloudAuthMessage').textContent = /8 caracteres/.test(error.message) ? error.message
       : /invalid|credentials/i.test(error.message) ? 'Confira seu e-mail e sua senha.'
       : /email.*confirm/i.test(error.message) ? 'Confirme seu cadastro pelo e-mail antes de entrar.'
+      : /MAGIC_ACCESS_DENIED/i.test(error.message) ? 'Esta conta não tem acesso autorizado ao Magic.'
       : /rate.*limit/i.test(error.message) ? 'O limite de tentativas ou e-mails foi atingido. Aguarde um pouco antes de tentar novamente.'
       : 'Não foi possível entrar ou carregar os dados. Verifique a conexão e a configuração do Supabase.';
   } finally { $('cloudSubmit').disabled = false; }
 });
 $('cloudSignup').addEventListener('click', () => {
-  signupMode = !signupMode;
-  $('cloudSubmit').textContent = signupMode ? 'Criar minha conta' : 'Entrar';
-  $('cloudSignup').textContent = signupMode ? 'Já tenho conta: entrar' : 'Primeiro acesso? Criar minha conta';
-  $('cloudPassword').autocomplete = signupMode ? 'new-password' : 'current-password';
-  $('cloudAuthMessage').textContent = signupMode ? 'Use seu e-mail e escolha uma senha com pelo menos 8 caracteres.' : 'Entre para acessar suas finanças.';
+  const message=$('cloudAuthMessage');message.replaceChildren(document.createTextNode('Novos cadastros estão fechados. O acesso depende de liberação da administradora.'));
+  const request=document.createElement('a');request.textContent='Solicitar liberação por e-mail';
+  request.href='mailto:isabellajs2006@gmail.com?subject='+encodeURIComponent('Solicitação de acesso ao Magic')+'&body='+encodeURIComponent('Olá! Gostaria de solicitar acesso ao Magic.\nMeu e-mail: '+$('cloudEmail').value.trim());message.append(request);
 });
 $('cloudForgot').addEventListener('click', async () => {
   const email = $('cloudEmail').value.trim();
@@ -301,7 +294,7 @@ try {
   const { data, error } = await client.auth.getSession();
   if (error) throw error;
   if (data.session) await enter(data.session);
-  else { $('cloudAuthMessage').textContent = 'Entre para acessar suas finanças.'; $('cloudSubmit').disabled = false; }
+  else { $('cloudAuthMessage').textContent = ''; $('cloudSubmit').disabled = false; }
   client.auth.onAuthStateChange((event, session) => {
     const accountChanged = user && session?.user?.id && session.user.id !== user.id;
     if (accountChanged || event === 'SIGNED_OUT') {

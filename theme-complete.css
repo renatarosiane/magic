@@ -156,3 +156,15 @@ body[data-accent] #monthScrollSlider::-moz-range-thumb:active {background:var(--
 body[data-accent] input[type="range"]::-webkit-slider-runnable-track {background:var(--line)!important;border-color:var(--line)!important;}
 body[data-accent] input[type="range"]::-moz-range-track,body[data-accent] input[type="range"]::-moz-range-progress {background:var(--line)!important;border-color:var(--line)!important;}
 body .card-pastel {box-shadow:0 3px 14px #00000007!important;}
+/* Month navigation keeps only the selected month and the scroll line. */
+body[data-accent] .month-tabs-box {border:0!important;box-shadow:none!important;background:transparent!important;}
+body[data-accent] #monthTabs {border:0!important;box-shadow:none!important;background:transparent!important;}
+body[data-accent] #monthScrollSlider:focus-visible {outline:2px solid var(--accent-text);outline-offset:0;}
+/* Independent rounded summary tiles, matching the monthly spreadsheet summary. */
+body[data-accent] #view-cartoes .card-invoice-footer {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:9px;padding-top:14px;background:transparent!important;border:0!important;}
+body[data-accent] #view-cartoes .card-invoice-footer .account-card-debtors {display:contents;}
+body[data-accent] #view-cartoes .card-invoice-footer .invoice-row {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;margin:0;padding:12px;border:1px solid var(--line)!important;border-radius:13px;background:var(--surface-alt)!important;min-width:0;box-sizing:border-box;}
+body[data-accent] #view-cartoes .card-invoice-footer .invoice-row span {white-space:normal;overflow-wrap:anywhere;}
+body[data-accent] #view-cartoes .card-invoice-footer .row-fatura-final {grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;border-color:var(--accent)!important;}
+body[data-accent] #view-cartoes .card-invoice-footer .row-fatura-final strong {white-space:nowrap;}
+body[data-accent] #view-cartoes .card-invoice-footer:has(.account-card-debtors:empty) {grid-template-columns:repeat(2,minmax(0,1fr));}
