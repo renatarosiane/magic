@@ -9,7 +9,7 @@
   "theme_color": "#FFFFFF",
   "icons": [
     {
-      "src": "logo-magic-white.png?v=white_v1",
+      "src": "magic-star.png?v=star_v1",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

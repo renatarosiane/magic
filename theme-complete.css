@@ -114,3 +114,45 @@ body svg {color:var(--accent-text)!important;}
 body .btn-primary:hover,body .btn-primary:active,body .cloud-auth button[type="submit"]:hover,body #view-cartoes .account-card-action-primary:hover,body .chip-filter.active:hover,body .view-tab.active:hover,body .year-tab.active:hover,body .month-tab.active:hover {background:var(--control-fill)!important;color:var(--text-main)!important;}
 /* Avoid a brief return to the old accent text while buttons are recreated. */
 body button,body .btn-edit-row,body .chip-filter,body .account-card-action {transition-property:background-color,border-color,box-shadow,transform!important;}
+/* Complete accent coverage, including hover and legacy dark-mode borders. */
+body[data-accent] :is(button,a,input,select,textarea,.editable-cell):not(:disabled):hover,
+body[data-accent].dark-theme :is(button,a,input,select,textarea,.editable-cell):not(:disabled):hover,
+body[data-accent] #view-cartoes .account-card-action:hover,
+body[data-accent].dark-theme #view-cartoes .account-card-action:hover,
+body[data-accent] .magic-calendar button:hover:not(:disabled) {
+ background:var(--row-highlight-bg,var(--surface-soft))!important;
+ border-color:var(--accent)!important;
+ box-shadow:0 0 0 1px var(--line)!important;
+}
+body[data-accent] .view-tab:not(.active):hover,body[data-accent] .year-tab:not(.active):hover,body[data-accent] .month-tab:not(.active):hover {background:var(--row-highlight-bg,var(--surface-soft))!important;}
+body[data-accent] .pastel-table tbody tr:hover,body[data-accent] .pastel-table tbody tr:hover td,
+body[data-accent] #tableEntradas tbody tr:hover td,body[data-accent] #tableDailyInvestments tbody tr:hover td {background-color:var(--row-highlight-bg,var(--surface-soft))!important;border-color:var(--line)!important;}
+body[data-accent] .cat-bar-track,body[data-accent] .rep-bar-track,
+body[data-accent].dark-theme .cat-bar-track,body[data-accent].dark-theme .rep-bar-track {
+ background:var(--surface-alt)!important;border:1px solid var(--line)!important;box-shadow:none!important;
+}
+body[data-accent] .cat-bar-item:hover .cat-bar-track {border-color:var(--accent)!important;}
+body[data-accent] .badge-auto,body[data-accent].dark-theme .badge-auto {background:var(--control-fill,var(--surface-alt))!important;border:1px solid var(--line)!important;color:var(--text-main)!important;box-shadow:none!important;}
+body[data-accent] .header-actions {display:flex;flex-direction:row;flex-wrap:nowrap!important;justify-content:center;align-items:center;gap:8px;flex:0 0 auto;min-width:max-content;}
+body[data-accent] .header-actions>* {flex-shrink:0;}
+body[data-accent] .daily-yield-range {border-radius:16px!important;border:1px solid var(--line)!important;padding:14px;box-sizing:border-box;background-clip:padding-box;}
+@media(max-width:700px) {body[data-accent] .header-actions {margin-inline:auto;}}
+/* Rounded native scrollbars, with no square arrow buttons, in Chromium/WebKit. */
+@supports selector(::-webkit-scrollbar) {
+ html,body,body * {scrollbar-color:auto!important;}
+ html::-webkit-scrollbar,body::-webkit-scrollbar,body *::-webkit-scrollbar {width:10px;height:10px;background:transparent!important;border-radius:999px;}
+ html::-webkit-scrollbar-track,body::-webkit-scrollbar-track,body *::-webkit-scrollbar-track {background:var(--scroll-track,var(--surface-alt))!important;border-radius:999px!important;border:1px solid var(--scroll-track,var(--surface-alt))!important;}
+ html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb,body *::-webkit-scrollbar-thumb {background:var(--scroll-thumb,var(--accent))!important;border-radius:999px!important;border:2px solid var(--scroll-track,var(--surface-alt))!important;background-clip:padding-box!important;}
+ html::-webkit-scrollbar-button,body::-webkit-scrollbar-button,body *::-webkit-scrollbar-button {display:none!important;width:0!important;height:0!important;}
+ html::-webkit-scrollbar-corner,body::-webkit-scrollbar-corner,body *::-webkit-scrollbar-corner {background:transparent!important;}
+}
+body[data-accent] .daily-date-picker {border-radius:14px!important;padding:6px;box-sizing:border-box;max-width:100%;}
+body[data-accent] input[type="range"]::-webkit-slider-thumb,
+body[data-accent] #monthScrollSlider::-webkit-slider-thumb:hover,
+body[data-accent] #monthScrollSlider::-webkit-slider-thumb:active {background:var(--accent)!important;border-color:var(--accent)!important;box-shadow:none!important;}
+body[data-accent] input[type="range"]::-moz-range-thumb,
+body[data-accent] #monthScrollSlider::-moz-range-thumb:hover,
+body[data-accent] #monthScrollSlider::-moz-range-thumb:active {background:var(--accent)!important;border-color:var(--accent)!important;box-shadow:none!important;}
+body[data-accent] input[type="range"]::-webkit-slider-runnable-track {background:var(--line)!important;border-color:var(--line)!important;}
+body[data-accent] input[type="range"]::-moz-range-track,body[data-accent] input[type="range"]::-moz-range-progress {background:var(--line)!important;border-color:var(--line)!important;}
+body .card-pastel {box-shadow:0 3px 14px #00000007!important;}
