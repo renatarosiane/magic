@@ -40,6 +40,10 @@ export function validateSnapshot(value) {
       }
     }
   }
+  if(value.preferences?.rowOrder!==undefined){
+    const orders=value.preferences.rowOrder;
+    if(!orders||typeof orders!=='object'||Array.isArray(orders)||Object.entries(orders).some(([key,ids])=>key.length>180||!Array.isArray(ids)||ids.length>10000||ids.some(id=>typeof id!=='string'||id.length>200)))throw new Error('Ordem de lançamentos inválida.');
+  }
   if (value.preferences?.cardSettings !== undefined) {
     const settings = value.preferences.cardSettings;
     if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new Error('Configurações de cartão inválidas.');

@@ -10,6 +10,7 @@ window.MagicAppearance = (() => {
     red:{name:'Vermelho-claro',accent:'#F4BDBA',ink:'#822E2A',hue:4},
     orange:{name:'Laranja-claro',accent:'#F5CDA9',ink:'#784019',hue:27}
   };
+  const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
   let owner, popup, trigger;
   const normalize = value => Object.hasOwn(colors,value) ? value : 'pink';
   const dark = () => document.body.classList.contains('dark-theme');
@@ -19,9 +20,18 @@ window.MagicAppearance = (() => {
     body.style.setProperty('--accent',color.accent);
     body.style.setProperty('--accent-ink',color.ink);
     body.style.setProperty('--accent-hue',color.hue);
+    const night=dark();
+    body.style.setProperty('--line',mix(color.accent,night?'#25282D':'#FFFFFF',night?.60:.35));
+    body.style.setProperty('--surface',night?mix(color.accent,'#181B20',.96):'#FFFFFF');
+    body.style.setProperty('--surface-alt',mix(color.accent,night?'#202329':'#FFFFFF',night?.92:.90));
+    body.style.setProperty('--surface-soft',mix(color.accent,night?'#23262C':'#FFFFFF',night?.90:.94));
+    body.style.setProperty('--row-highlight-bg',mix(color.accent,night?'#1A1D22':'#FFFFFF',night?.75:.72));
+    body.style.setProperty('--page-bg',night?mix(color.accent,'#111318',.98):'#FFFFFF');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',night?mix(color.accent,'#111318',.98):color.accent);
     body.style.setProperty('--decoration-hue',(color.hue-335)+'deg');
     for(const button of popup?.querySelectorAll('[data-color]')||[])button.setAttribute('aria-checked',String(button.dataset.color===key));
     if(trigger)trigger.title='Personalizar cores — '+color.name;
+    document.querySelectorAll('.cat-bar-fill').forEach((bar,index)=>bar.style.setProperty('--bar-tone',mix(color.accent,night?'#FFFFFF':color.ink,(index%5)*.12)));
     restyleCharts();
   }
   function close(){popup?.remove();popup=null;trigger?.setAttribute('aria-expanded','false');}
@@ -95,7 +105,12 @@ window.MagicAppearance = (() => {
       if(chart.options.plugins?.legend?.labels)chart.options.plugins.legend.labels.color=text;
       if(chart.options.plugins?.datalabels){chart.options.plugins.datalabels.color=text;chart.options.plugins.datalabels.backgroundColor=isDark?'#2A2530':'#FFFFFF';}
       for(const scale of Object.values(chart.options.scales||{})){if(scale.ticks)scale.ticks.color=text;if(scale.grid)scale.grid.color=grid;}
-      if(chart.config.type==='line'&&chart.data.datasets.length===1){chart.data.datasets[0].borderColor=accent;chart.data.datasets[0].backgroundColor=accent+'30';}
+      if(['line','bar'].includes(chart.config.type))chart.data.datasets.forEach((dataset,index)=>{
+        const tone=chart.data.datasets.length===1?(chart.config.type==='line'&&!isDark?mix(accent,colors[normalize(appState.accentTheme)].ink,.45):accent):mix(accent,isDark?'#FFFFFF':colors[normalize(appState.accentTheme)].ink,Math.min(.65,index*.18));
+        dataset.borderColor=tone;
+        if(chart.config.type==='line'){dataset.pointBackgroundColor=tone;dataset.pointBorderColor=tone;}
+        dataset.backgroundColor=chart.config.type==='bar'?dataset.data.map((_,i)=>mix(accent,isDark?'#FFFFFF':colors[normalize(appState.accentTheme)].ink,Math.min(.55,i*.12))):tone+'30';
+      });
       chart.update('none');
     }
   }

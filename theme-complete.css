@@ -1,0 +1,76 @@
+/* All structural accents follow the selected account palette. */
+body {
+ --pastel-pink:var(--surface-alt);--pastel-lavender:var(--surface-alt);--pastel-sky:var(--surface-alt);--pastel-peach:var(--surface-alt);--pastel-mint:var(--surface-alt);--pastel-yellow:var(--surface-alt);
+ --pastel-pink-deep:var(--accent-text);--pastel-lavender-deep:var(--accent-text);--pastel-sky-deep:var(--accent-text);--pastel-peach-deep:var(--accent-text);--pastel-mint-deep:var(--accent-text);--pastel-yellow-deep:var(--accent-text);
+ --card-border:var(--line);--card-bg:var(--surface);--bg-cream:var(--page-bg,#fff);
+ background:var(--page-bg,#fff)!important;
+}
+body.dark-theme {background:var(--page-bg,#111318)!important;}
+body .header-divider {background:var(--accent)!important;}
+body #tableEntradas td,body #tableDailyInvestments td,body .pastel-table tbody td,
+body .pastel-table tfoot td,body .pastel-table th,body .daily-yield-range,
+body .launch-period-controls input,body .launch-paste-menu,body .launch-selection-bar,
+body .replenish-tracker-box,body .replenish-progress-wrap,
+body .investment-history-dialog,body .investment-history-table td,
+body .card-filter-notice,body .credit-sync-banner,body .card-filters-banner,
+body .modal-card,body .cloud-auth,body .year-tabs,body .month-tabs-box,body .view-nav-tabs {border-color:var(--line)!important;}
+body .pastel-table tr.launch-selected td {border-color:var(--accent)!important;}
+body .replenish-tracker-box,body .daily-yield-range,body .launch-selection-bar,
+body .modal-header,body .investment-history-dialog header {background:var(--surface-alt)!important;color:var(--text-main)!important;}
+body .replenish-title,body .cloud-auth h1,body .cloud-auth h2,
+body .modal-title,body .daily-yield-range>strong,body .launch-period-controls label {color:var(--accent-text)!important;}
+body .btn-pastel,body .btn-icon-add,body .theme-toggle-btn,
+body .cloud-auth button,body .cloud-bar button,body .magic-calendar,
+body .debtor-choice-pill,body .year-tab-add,body .account-card-action {border-color:var(--accent)!important;}
+body .month-scroll-slider {background:var(--surface-alt)!important;accent-color:var(--accent)!important;}
+body .month-scroll-slider::-webkit-slider-runnable-track {background:var(--line)!important;}
+body .month-scroll-slider::-moz-range-track {background:var(--line)!important;}
+body .rep-bar-fill,body .cat-bar-fill {background:var(--accent)!important;}
+body .cat-tag,body.dark-theme .cat-tag {background:none!important;color:var(--text-main)!important;border:0!important;box-shadow:none!important;}
+body .daily-date-picker,body .launch-period-controls,body .card-title-popover,
+body .debtor-popover,body .magic-calendar-footer {background-color:var(--surface)!important;color:var(--text-main)!important;border-color:var(--line)!important;}
+body .magic-calendar .is-today,body .magic-calendar .magic-calendar-head button {border-color:var(--accent)!important;color:var(--accent-text)!important;}
+body .magic-calendar .is-selected {background:var(--accent)!important;color:#302633!important;}
+body .cat-bar-fill {background:var(--bar-tone,var(--accent))!important;}
+body .badge-yield-pos,body .badge-yield-neg {background:var(--surface-alt)!important;}
+body .magic-calendar-head button,body .magic-calendar-footer button {background:var(--surface-alt)!important;}
+body .magic-calendar button:hover:not(:disabled) {background:var(--surface-soft)!important;}
+body .magic-calendar-days .is-today {box-shadow:inset 0 0 0 1.5px var(--accent-text)!important;}
+body .magic-calendar :focus-visible {outline-color:var(--accent-text)!important;}
+body .launch-paste-menu {background:var(--surface)!important;box-shadow:0 6px 20px #00000018!important;}
+body .launch-paste-menu button {color:var(--accent-text)!important;}
+body .launch-paste-menu button:hover {background:var(--surface-alt)!important;}
+/* Investment history uses the page palette instead of its former forced dark text variables. */
+body .investment-history-dialog.modal-card {--text-main:inherit;--text-muted:inherit;--card-border:var(--line);color-scheme:light;font-size:16px;line-height:1.6;color:var(--theme-text,#302A35)!important;background:var(--surface)!important;box-shadow:0 18px 50px #00000030;}
+body.dark-theme .investment-history-dialog.modal-card {color-scheme:dark;}
+body .investment-history-dialog h2,body .investment-history-dialog h3 {color:var(--theme-text,#302A35)!important;}
+body .investment-history-dialog p,body .investment-history-dialog .investment-history-period,body .investment-history-dialog .investment-history-point {color:var(--theme-muted,#6F6576)!important;font-size:14px;}
+body .investment-history-dialog .investment-history-summary>div {font-size:14px;color:var(--theme-text)!important;background:var(--surface-alt)!important;border-color:var(--line)!important;}
+body .investment-history-dialog .investment-history-summary strong {font-size:18px;line-height:1.5;padding:4px 6px;white-space:normal;overflow-wrap:anywhere;}
+body .investment-history-scroll {background:var(--surface)!important;border-color:var(--line)!important;scrollbar-color:var(--accent-text) var(--surface-alt);}
+body .investment-history-header button {background:var(--surface-alt)!important;color:var(--accent-text)!important;border-color:var(--line)!important;}
+body .investment-history-table table {font-size:15px;}
+body .investment-history-dialog th,body .investment-history-dialog td {color:var(--theme-text)!important;line-height:1.6;padding:10px 12px;border-color:var(--line)!important;}
+body {--theme-text:var(--text-main);--theme-muted:var(--text-muted);}
+body .investment-history-dialog .badge-yield-pos {color:#176344!important;background:var(--surface-alt)!important;}
+body .investment-history-dialog .badge-yield-neg {color:#9B293E!important;background:var(--surface-alt)!important;}
+body.dark-theme .investment-history-dialog .badge-yield-pos {color:#B4EACA!important;}
+body.dark-theme .investment-history-dialog .badge-yield-neg {color:#FFC4D1!important;}
+body {--text-light:var(--text-muted);}
+body .month-tabs {border-color:var(--line)!important;background:var(--surface)!important;}
+body .pastel-table tr {background-color:var(--surface)!important;}
+body .pastel-table tr.launch-selected,body .pastel-table tfoot tr {background-color:var(--surface-alt)!important;}
+body .save-status-badge {background:var(--surface-alt)!important;color:var(--accent-text)!important;border-color:var(--accent)!important;}
+body .pastel-date-input::-webkit-calendar-picker-indicator {background-color:var(--surface-alt)!important;}
+@keyframes magicRowUpdate {
+  0%,75% {outline:2px solid var(--accent);outline-offset:-2px;box-shadow:inset 0 0 0 600px var(--row-highlight-bg);}
+  100% {outline:0 solid transparent;outline-offset:0;box-shadow:inset 0 0 0 0 transparent;}
+}
+@keyframes magicCellUpdate {
+  0%,75% {box-shadow:inset 0 0 0 600px var(--row-highlight-bg);}
+  100% {box-shadow:inset 0 0 0 0 transparent;}
+}
+body .luna-spotlight-3s,body .flash-new-row {animation:magicRowUpdate 3s ease-out both!important;transform:none!important;}
+body .luna-spotlight-3s td,body .flash-new-row td {animation:magicCellUpdate 3s ease-out both!important;color:var(--text-main)!important;}
+body .luna-pointer-FloatingTag {background:var(--accent)!important;color:#302633!important;}
+@media(prefers-reduced-motion:reduce) {body .luna-spotlight-3s,body .flash-new-row,body .luna-spotlight-3s td,body .flash-new-row td {animation-duration:1ms!important;}}

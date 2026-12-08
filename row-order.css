@@ -1,0 +1,15 @@
+body .row-reorder-handle {display:inline-flex;align-items:center;justify-content:center;width:28px;min-width:28px;height:32px;padding:3px;border:0;background:none!important;color:var(--accent-text,#9b3562);border-radius:5px;cursor:grab;touch-action:none;user-select:none;vertical-align:middle;}
+body .row-reorder-handle:active {cursor:grabbing;}
+body .row-reorder-handle:focus-visible {outline:2px solid var(--accent-text);outline-offset:2px;}
+body .launch-select-cell:has(.row-reorder-handle) {white-space:nowrap;width:64px!important;min-width:64px;}
+body .row-reordering {outline:2px solid var(--accent-text);outline-offset:-2px;opacity:.7;}
+body.row-reorder-active {user-select:none;cursor:grabbing;}
+.row-reorder-live {position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+@media(max-width:700px),(max-width:1100px) and (any-pointer:coarse) {
+body .mobile-records tr>td.mobile-record-select:has(.row-reorder-handle) {width:58px!important;min-width:0;flex-direction:row;align-items:center;gap:4px;top:14px;}
+body .mobile-records tr:has(.row-reorder-handle)>td.mobile-record-title {padding-left:62px!important;}
+}
+body #lunaMiniplayer {display:none!important;}
+/* Categories are plain text; their stored classification and filters are unchanged. */
+body .cat-tag {background:none!important;background-image:none!important;color:var(--text-main)!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;}
+body table:has(.row-reorder-handle) th.launch-select-cell {width:64px!important;min-width:64px;}

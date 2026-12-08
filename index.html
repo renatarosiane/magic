@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>magic  — Finanças, Cartões, Investimentos & Sailor IA</title>
+  <title>magic  — Finanças, Cartões & Investimentos</title>
   <link rel="icon" type="image/png" href="logo-magic.png?v=5" />
   <!-- Google Fonts: Plus Jakarta Sans & Quicksand -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,8 +21,12 @@
   <script src="mobile-layout.js?v=appearance_v1"></script>
   <link rel="stylesheet" href="appearance.css?v=pastel_v1" />
   <link rel="stylesheet" href="appearance-mobile.css?v=pastel_v1" id="appearanceMobileStyle" media="(max-width:700px), (max-width:1100px) and (any-pointer:coarse)" />
-  <script src="appearance.js?v=pastel_v1"></script>
+  <script src="appearance.js?v=theme_v2"></script>
   <link rel="stylesheet" href="simple-layout.css?v=simple_v1" />
+  <link rel="stylesheet" href="row-order.css?v=rows_v1" />
+  <script src="row-order.js?v=rows_v1"></script>
+  <link rel="stylesheet" href="theme-complete.css?v=theme_v2" />
+  <link rel="stylesheet" href="heading-font.css?v=melons_v1" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#DB2777" />
   <link rel="apple-touch-icon" href="logo-magic.png" />
@@ -62,9 +66,6 @@
     <header class="app-header card-pastel">
       <div class="header-left">
         <div class="magic-brand-wrapper">
-          <button type="button" id="btnOpenLunaLogo" class="fairy-logo-btn" title="Conversar com a Sailor " aria-label="Abrir Sailor">
-            Sailor
-          </button>
           <span class="magic-wordmark">Magic</span>
         </div>
         <div class="header-divider"></div>
@@ -676,7 +677,7 @@
       <!-- MINIPLAYER FLUTUANTE (ESTILO YOUTUBE): IA FINANCEIRA ("SAILOR")     -->
       <!-- Abre ao clicar no símbolo da fadinha no canto superior esquerdo     -->
       <!-- =================================================================== -->
-      <aside id="lunaMiniplayer" class="luna-miniplayer hidden">
+      <aside id="lunaMiniplayer" class="luna-miniplayer hidden" hidden inert aria-hidden="true">
         <div class="card-pastel ai-assistant-card">
           <div class="ai-header" id="lunaMiniplayerDragHandle" title="Arraste para mover o miniplayer">
             <div class="ai-title-info">
@@ -807,8 +808,8 @@
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
-  <script src="analysis.js?v=selection_v1"></script>
-  <script type="module" src="cloud.js?v=simple_schedule_v1"></script>
+  <script src="analysis.js?v=rows_v1"></script>
+  <script type="module" src="cloud.js?v=rows_v1"></script>
 </body>
 </html>
 

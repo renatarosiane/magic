@@ -249,6 +249,7 @@ appState = {
   dailyInvestments: loadDailyInvestments(),
   yieldHistory: loadYieldHistory(),
   chatHistoryLog: loadChatHistoryLog(),
+  rowOrder: structuredClone(window.MAGIC_BOOTSTRAP.payload.preferences?.rowOrder || {}),
   cardSettings: structuredClone(window.MAGIC_BOOTSTRAP.payload.preferences?.cardSettings || {}),
   people: structuredClone(window.MAGIC_BOOTSTRAP.payload.preferences?.people || []),
   peopleByMonth: structuredClone(window.MAGIC_BOOTSTRAP.payload.preferences?.peopleByMonth || {}),
@@ -274,6 +275,7 @@ function magicSnapshot() {
     dailyInvestments: appState.dailyInvestments, yieldHistory: appState.yieldHistory,
     chatHistoryLog: appState.chatHistoryLog, chatMemory: appState.chatMemory,
     preferences: { ...window.MAGIC_BOOTSTRAP.payload.preferences,
+      rowOrder: structuredClone(appState.rowOrder || {}),
       cardSettings: structuredClone(appState.cardSettings), people: structuredClone(appState.people),
       peopleByMonth: structuredClone(appState.peopleByMonth || {}),
       currentMonth: appState.currentMonth, currentView: appState.currentView,
@@ -2085,7 +2087,9 @@ function renderAll(highlightId = null) {
   // Renderizar Aba 3: Investimentos, Rendimentos Diários & Gráfico de Trajetória
   renderInvestimentosTab(monthObj, yields, highlightId);
   renderClipboardButtons();
+  window.MagicReorder?.render();
   window.MagicAnalysis?.render();
+  window.MagicReorder?.decorate();
   window.MagicAppearance?.render();
   if(retiredDetails)saveToStorage();
 }
@@ -2699,7 +2703,7 @@ function openInvestmentHistory(investment) {
       </div>
       <h3>Evolução do rendimento acumulado</h3>
       ${typeof Chart === 'function' ? `
-        <p class="investment-history-hint">Deslize para consultar todas as datas. Datas sem ponto indicam dias sem registro.</p>
+        <p class="investment-history-hint">Os pontos mostram registros reais. A linha liga esses registros; dias sem registro permanecem sem valor. Deslize para consultar as datas.</p>
         ${chartPeriods.length > 1 ? `<label class="investment-history-period">Período
           <select>${chartPeriods.map((period, index) => `<option value="${index}" ${period === chartDays ? 'selected' : ''}>${displayPeriodDate(period[0].date)} a ${displayPeriodDate(period.at(-1).date)}</option>`).join('')}</select>
         </label>` : ''}
@@ -2732,8 +2736,7 @@ function openInvestmentHistory(investment) {
   window.MagicAppearance?.annotate();
   const canvas = dialog.querySelector('canvas');
   if (!canvas) return;
-  const pointColor = day => day?.change > 0 ? '#6ee7b7'
-    : day?.change < 0 ? '#fda4af' : '#e9d5ff';
+  const pointColor = () => getComputedStyle(document.body).getPropertyValue('--accent').trim();
   const axisColor = getComputedStyle(dialog).getPropertyValue('--text-muted').trim();
   const detail = day => [
     `Saldo: ${balance(day.balance)}`,
@@ -2750,13 +2753,13 @@ function openInvestmentHistory(investment) {
         backgroundColor: 'rgba(211, 165, 255, 0.17)',
         pointBackgroundColor: chartDays.map(day => pointColor(day.record)),
         pointRadius: 4, pointHoverRadius: 6, tension: 0.2, fill: 'origin',
-        spanGaps: false
+        spanGaps: true, borderWidth: 2.5
       }]
     },
     options: {
       responsive: true, maintainAspectRatio: false, devicePixelRatio: Math.min(devicePixelRatio, 1.5),
       animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350 },
-      interaction: { mode: 'nearest', axis: 'x', intersect: true },
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
       onClick: (event, _, activeChart) => {
         const day = chartDays[activeChart.scales.x.getValueForPixel(event.x)];
         if (!day) return;
@@ -2773,7 +2776,7 @@ function openInvestmentHistory(investment) {
         legend: { display: false }, datalabels: { display: false },
         tooltip: { callbacks: {
           title: items => displayPeriodDate(chartDays[items[0].dataIndex].date),
-          label: context => detail(chartDays[context.dataIndex].record)
+          label: context => chartDays[context.dataIndex].record ? detail(chartDays[context.dataIndex].record) : ['Sem registro de rendimento']
         } }
       }
     }
@@ -6261,7 +6264,7 @@ function toggleVoiceListening() {
     return;
   }
 
-  if (!recognition) setupSpeechRecognition();
+  if (!recognition) return;
 
   // Se já estiver gravando, PARA IMEDIATAMENTE no clique!
   if (appState.isListening || isStoppingRecognition) {
@@ -6277,7 +6280,7 @@ function toggleVoiceListening() {
     recognition.start();
   } catch (err) {
     console.warn('Reiniciando recognition após erro:', err);
-    setupSpeechRecognition();
+    // Sailor is no longer part of the interface; do not initialize voice services.
     try {
       recognition.start();
     } catch (e2) {
@@ -6584,7 +6587,7 @@ function startMagicApp() {
   const retiredDetailsAtStart=retireDetailedInstallmentEditor();
   applySavedTheme();
   if (window.lucide) lucide.createIcons();
-  setupCursorSparkleTrail();
+  // Decorative cursor effects removed.
 
   const dateInput = document.getElementById('inputDailyDate');
   let lastAutoTodayISO = getTodayLocalISO();
@@ -6608,7 +6611,7 @@ function startMagicApp() {
     }
   }, 30000);
 
-  setupSpeechRecognition();
+  // Voice assistant removed.
   ensureAllSlashInstallmentsSynced();
   
   MONTH_ORDER.forEach(m => syncCreditCardsToNextMonth(m));
@@ -6638,7 +6641,7 @@ function startMagicApp() {
     }
   }
 
-  window.openLunaMiniplayer = function() {
+  window.openLunaMiniplayer = function() { return; /* Sailor removed from the interface. */
     if (!lunaMiniplayer) return;
     lunaMiniplayer.classList.remove('hidden');
     lunaMiniplayer.classList.remove('minimized');
@@ -7293,6 +7296,7 @@ window.MagicApp = {
     appState.chatHistoryLog = structuredClone(payload.chatHistoryLog);
     appState.chatMemory = structuredClone(payload.chatMemory);
     const prefs = payload.preferences || {};
+    appState.rowOrder = structuredClone(prefs.rowOrder || {});
     appState.cardSettings = structuredClone(prefs.cardSettings || {});
     appState.people = structuredClone(prefs.people || []);
     appState.peopleByMonth = structuredClone(prefs.peopleByMonth || {});

@@ -124,7 +124,9 @@ window.MagicAnalysis = (() => {
     const stateKey=appState.currentMonth+':'+key;
     let state=selection.get(stateKey);if(!state){state={ids:new Set(),anchor:null};selection.set(stateKey,state);}
     const rows=Array.from(tbody.rows).filter(row=>row.cells.length>1);
-    const pairs=rows.map((row,index)=>({row,item:items[index]})).filter(p=>p.item);
+    const byId=new Map(items.map(item=>[String(item.id),item]));
+    const pairs=rows.map((row,index)=>({row,item:row.dataset.rowId?(byId.get(row.dataset.rowId)||(section==='investimentos'&&row.dataset.rowId.startsWith('daily_')?byId.get(row.dataset.rowId.slice(6)):undefined)):items[index]})).filter(p=>p.item);
+    const order=pairs.map(p=>String(p.item.id)).join('\u0000');if(state.order!==order){state.anchor=null;state.order=order;}
     const visible=new Set(pairs.map(p=>p.item.id));state.ids=new Set([...state.ids].filter(id=>visible.has(id)));
     const header=table.tHead?.rows[0];
     if(header&&!header.querySelector('.launch-select-cell')){
