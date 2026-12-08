@@ -27,6 +27,12 @@ export function validateSnapshot(value) {
       if (!/^(mercadopago|nubank|card_[a-z0-9-]+)$/.test(card)) throw new Error('Identificador de cartão inválido.');
       if (!month.cartoes?.[card] || !Array.isArray(month.cartoes[card].items)) throw new Error('Cartão incompleto.');
       money(month.cartoes[card], 'parcelasAnteriores');
+      if(month.cartoes[card].historicalPlans!==undefined){
+        if(!Array.isArray(month.cartoes[card].historicalPlans))throw new Error('Histórico de parcelas inválido.');
+        for(const p of month.cartoes[card].historicalPlans){
+          if(!id(p.id)||!text(p.name)||!p.name.trim()||!Number.isSafeInteger(p.cents)||p.cents<=0||!Number.isInteger(p.startMonth)||!Number.isInteger(p.originNumber)||p.originNumber>=p.startMonth||!Number.isInteger(p.number)||!Number.isInteger(p.count)||p.number<1||p.count<p.number||p.count>120||(p.deleted!==undefined&&typeof p.deleted!=='boolean')||Object.entries(p.coverage||{}).some(([key,n])=>!/^\d+$/.test(key)||!Number.isSafeInteger(n)||n<0)||(p.previousMonths!==undefined&&(!Array.isArray(p.previousMonths)||p.previousMonths.some(n=>!Number.isInteger(n)))))throw new Error('Parcelamento histórico inválido.');
+        }
+      }
       for (const item of month.cartoes[card].items) {
         if (!id(item.id) || !text(item.referencia) || !text(item.titulo)) throw new Error('Compra inválida.');
         if (item.devedor != null && !text(item.devedor)) throw new Error('Nome de devedor inválido.');
@@ -90,5 +96,5 @@ export function errorMessage(error) {
 export function isEmptySnapshot(value) {
   if (!value || value.dailyInvestments?.length || value.yieldHistory?.length) return false;
   return Object.values(value.data || {}).every(month => !month.entradas?.length && !month.saidas?.length && !month.investimentos?.length
-    && Object.values(month.cartoes || {}).every(card => !card.items?.length && !Number(card.parcelasAnteriores)));
+    && Object.values(month.cartoes || {}).every(card => !card.items?.length && !card.historicalPlans?.length && !Number(card.parcelasAnteriores)));
 }

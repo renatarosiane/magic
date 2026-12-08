@@ -579,6 +579,44 @@ function cardPurchaseLedger(cardKey) {
   }
   return {purchases,warnings};
 }
+function cardHistoricalPlans(cardKey) {
+  const seen=new Set(),plans=[];
+  for(const [storageMonth,data] of Object.entries(appState.data)) for(const plan of data.cartoes?.[cardKey]?.historicalPlans||[]){
+    if(!plan.id||seen.has(plan.id))continue;seen.add(plan.id);
+    if(typeof plan.name!=='string'||!plan.name.trim()||!Number.isSafeInteger(plan.cents)||plan.cents<=0||!Number.isInteger(plan.startMonth)||!Number.isInteger(plan.originNumber)||plan.originNumber>=plan.startMonth||!Number.isInteger(plan.number)||!Number.isInteger(plan.count)||plan.number<1||plan.count<plan.number||plan.count>120)continue;
+    plans.push({...plan,storageMonth});
+  }
+  return plans;
+}
+function cardHistoricalAt(cardKey,month,ledger=cardPurchaseLedger(cardKey)) {
+  const entries=[],warnings=[];let coverage=0;
+  for(const plan of cardHistoricalPlans(cardKey)){
+    const allocated=plan.coverage?.[month];if(Number.isSafeInteger(allocated)&&allocated>0)coverage+=allocated;
+    if(plan.deleted)continue;
+    const number=plan.number+month-plan.startMonth;
+    if(month<plan.startMonth||number>plan.count)continue;
+    const duplicate=ledger.purchases.some(p=>p.plan?.count>1&&p.sourceNumber===plan.originNumber&&p.plan.count===plan.count&&p.name.trim().toLocaleLowerCase()===plan.name.trim().toLocaleLowerCase()&&cardInstallmentCents(p.plan,0)===plan.cents);
+    if(duplicate){warnings.push({code:'historical-duplicate',message:plan.name+': histórico manual coincide com compra automática e não foi somado novamente.'});continue;}
+    entries.push({kind:'historical',id:plan.id+':'+number,purchaseId:plan.id,name:plan.name,originNumber:plan.originNumber,number,count:plan.count,competenceNumber:month,paymentNumber:month,cents:plan.cents});
+  }
+  return {entries,warnings,coverage,totalCents:entries.reduce((n,e)=>n+e.cents,0)};
+}
+function syncHistoricalCardInvoices(cardKey) {
+  const months=Object.keys(appState.data).sort((a,b)=>cardMonthNumber(a)-cardMonthNumber(b));
+  const affected=new Set();
+  for(const plan of cardHistoricalPlans(cardKey)){
+    for(let n=plan.startMonth;n<=plan.startMonth+plan.count-plan.number;n++)affected.add(n);
+    for(const n of Object.keys(plan.coverage||{}))affected.add(Number(n));
+    for(const n of plan.previousMonths||[])affected.add(n);
+  }
+  for(const month of months){
+    if(!affected.has(cardMonthNumber(month)))continue;
+    const previous=months.find(m=>cardMonthNumber(m)===cardMonthNumber(month)-1);
+    if(previous){syncAccountCardInvoice(appState.data[month],cardKey,calculateCardTotals(previous).byCard[cardKey]);continue;}
+    const h=cardHistoricalAt(cardKey,cardMonthNumber(month)),raw=cardMoneyCents(appState.data[month].cartoes?.[cardKey]?.parcelasAnteriores);
+    syncAccountCardInvoice(appState.data[month],cardKey,{faturaFinal:(raw+h.totalCents-Math.min(Math.max(0,raw),h.coverage))/100,initialManualCoverageCents:Math.min(Math.max(0,raw),h.coverage),installments:{first:0,carried:h.totalCents}});
+  }
+}
 function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(cardKey)) {
   const month = cardMonthNumber(monthName),card = appState.data[monthName]?.cartoes?.[cardKey] || {};
   const entries = [],warnings = [...ledger.warnings];
@@ -592,6 +630,7 @@ function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(
       sourceMonth:purchase.sourceMonth,originNumber:purchase.sourceNumber,number:offset+1,count:purchase.plan.count,
       competenceNumber:month,paymentNumber:month,cents,coveredCents:0});
   }
+  const historical=cardHistoricalAt(cardKey,month,ledger);entries.push(...historical.entries);warnings.push(...historical.warnings);
   const rawManualCents = cardMoneyCents(card.parcelasAnteriores);
   let remaining = Math.max(0,rawManualCents),coveredCents = 0,identifiedCents = 0,retiredCents = 0;
   const used = new Set();
@@ -632,13 +671,14 @@ function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(
       if (cents !== part.cents) warnings.push({code:'manual-limit',message:'Identificação limitada ao saldo manual disponível.'});
     }
   }
+  const manualPlanCoveredCents=Math.min(remaining,historical.coverage);remaining-=manualPlanCoveredCents;coveredCents+=manualPlanCoveredCents;
   const unresolvedCents = rawManualCents < 0 ? rawManualCents : remaining;
   if (unresolvedCents !== 0) entries.push({kind:'unresolved',id:'unresolved',purchaseId:null,
     name:rawManualCents < 0 ? 'Crédito manual sem compra vinculada' : 'Saldo antigo sem compra vinculada',
     number:null,count:null,originNumber:null,competenceNumber:month,paymentNumber:month,cents:unresolvedCents});
   const totalCents = entries.reduce((sum,entry)=>sum+entry.cents,0);
   return {entries,warnings,first,carried,rawManualCents,coveredCents,identifiedCents,unresolvedCents,
-    manualCents:rawManualCents-coveredCents,retiredCents,totalCents,competenceNumber:month,paymentNumber:month};
+    manualCents:rawManualCents-coveredCents,manualPlanCoveredCents,retiredCents,totalCents,competenceNumber:month,paymentNumber:month};
 }
 
 function calculateCardInstallments(monthName,cardKey) {
@@ -802,10 +842,16 @@ function calculateCardTotals(monthName = appState.currentMonth) {
       const cents=cardInstallmentCents(p.plan,offset);
       if(offset===0)projectedFirst+=cents;else projectedCarried+=cents;
     }
-    const invoiceCents=statement.manualCents+gastoCents+projectedCarried;
+    const historicalNext=cardHistoricalAt(key,projectionMonth+1,ledger);
+    projectedCarried+=historicalNext.totalCents;
+    const nextKey=Object.keys(appState.data).find(m=>cardMonthNumber(m)===projectionMonth+1);
+    const hasHistoricalTarget=cardHistoricalPlans(key).some(p=>(projectionMonth+1>=p.startMonth&&projectionMonth+1<=p.startMonth+p.count-p.number)||(p.previousMonths||[]).includes(projectionMonth+1)||p.coverage?.[projectionMonth+1]);
+    const targetStatement=hasHistoricalTarget&&nextKey?cardInstallmentStatement(nextKey,key,ledger):null;
+    const nextCoverage=targetStatement?targetStatement.manualPlanCoveredCents:0;
+    const invoiceCents=(targetStatement?targetStatement.manualCents:statement.manualCents)+gastoCents+projectedCarried;
     byCard[key]={parcelasAnteriores:statement.totalCents/100,gastoMes:gastoCents/100,marcos:debtorCents/100,
       totalDebtors:debtorCents/100,meu:(gastoCents-debtorCents)/100,faturaFinal:invoiceCents/100,
-      installments:{first:projectedFirst,carried:projectedCarried},statement};
+      initialManualCoverageCents:nextCoverage,installments:{first:projectedFirst,carried:projectedCarried},statement};
     totalFaturaCents+=invoiceCents;totalDebtorCents+=debtorCents;totalMeuCents+=gastoCents-debtorCents;
   }
   const empty={parcelasAnteriores:0,gastoMes:0,marcos:0,totalDebtors:0,meu:0,faturaFinal:0,installments:{first:0,carried:0}};
@@ -831,7 +877,7 @@ function syncCardInvoice(month, reference, dueDay, total) {
   const existingCents = existing ? Math.round(existing.valor * 100) : 0;
   const baseCents = prior
     ? existingCents - prior.automaticCents + legacyCents - prior.legacyCents
-    : existing ? existingCents : legacyCents;
+    : existing ? existingCents - Math.min(Math.max(0,existingCents),total.initialManualCoverageCents||0) : legacyCents;
   const valueCents = baseCents + automaticCents;
   if (existing && !automaticCents && prior.created && !valueCents) {
     month.saidas = month.saidas.filter(item => item !== existing);

@@ -10,7 +10,7 @@ window.openCardInstallmentStatement = function(cardKey,monthName = appState.curr
   const button=(label,action)=>{const b=node('button',label);b.type='button';b.onclick=action;return b;};
   const header=node('header',undefined,'card-installments-header');header.append(node('h2','Parcelas Anteriores — '+cardDisplayName(cardKey)));header.firstChild.id='cardInstallmentTitle';header.append(button('Fechar',()=>dialog.close()));dialog.append(header);
   dialog.append(node('p','Fatura de '+cardPeriodLabel(statement.paymentNumber)+' · lançamentos de '+cardPeriodLabel(statement.competenceNumber)));
-  dialog.append(node('p','Este extrato mostra somente parcelas cobradas neste mês, de compras feitas em meses anteriores. A primeira parcela vence no mês seguinte ao da compra.','card-installments-note'));
+  dialog.append(node('p','Este extrato mostra somente parcelas cobradas neste mês, de compras feitas em meses anteriores. Para compras novas, a primeira parcela vence no mês seguinte ao da compra. O histórico manual continua da parcela informada.','card-installments-note'));
   const list=node('div',undefined,'card-installments-list');
   for (const entry of statement.entries) {
     const article=node('article',undefined,'card-installment-line');article.dataset.purchaseId=entry.purchaseId||'';
@@ -39,6 +39,80 @@ window.openCardInstallmentStatement = function(cardKey,monthName = appState.curr
   };
   const actions=node('div',undefined,'card-installment-actions');actions.append(button('Editar saldo manual original',()=>{if(!authorized())return;dialog.close();appState.currentMonth=monthName;window.editParcelasAnteriores(cardKey);}));
   dialog.append(actions);
+  const historicalBlock=node('details',undefined,'card-installment-reconcile historical-plan-editor');
+  historicalBlock.append(node('summary','Adicionar, editar ou excluir parcelas anteriores'));
+  historicalBlock.append(node('p','Cadastre uma compra anterior ao início do acompanhamento. A parcela informada pertence ao mês inicial escolhido; somente as restantes serão cobradas depois. O mês de compra fica preservado, mesmo quando o histórico de pagamentos está incompleto.','card-installments-note'));
+  const historicalList=node('div');historicalBlock.append(historicalList);
+  const historicalForm=node('form');historicalForm.dataset.historicalForm='true';
+  const field=(text,name,type='text')=>{const label=node('label',text),input=node(type==='select'?'select':'input');input.name=name;if(type!=='select')input.type=type;input.required=true;label.append(input);historicalForm.append(label);return input;};
+  const title=field('Nome da compra','historyName');title.maxLength=120;
+  const price=field('Valor de cada parcela (R$)','historyAmount','number');price.min='.01';price.step='.01';
+  const current=field('Parcela no mês inicial','historyNumber','number');current.min='1';current.max='120';current.value='1';
+  const quantity=field('Quantidade total de parcelas','historyCount','number');quantity.min='1';quantity.max='120';quantity.value='2';
+  const origin=field('Mês e ano da compra','historyOrigin','month');
+  const start=field('Iniciar acompanhamento em','historyStart','select');
+  for(const month of Object.keys(appState.data).sort((a,b)=>cardMonthNumber(a)-cardMonthNumber(b))){const o=node('option',getMonthLabel(month));o.value=month;start.append(o);}start.value=monthName;
+  const target=field('Cartão de crédito','historyCard','select');for(const key of accountCardKeys()){const o=node('option',cardDisplayName(key));o.value=key;target.append(o);}target.value=cardKey;
+  const coverage=field('Este valor já está no saldo manual?','historyCoverage','select');
+  for(const [value,text]of [['extra','Não: adicionar ao saldo'],['current','Sim, somente no mês inicial'],['all','Sim, em cada mês restante com saldo manual'],['keep','Manter os vínculos atuais (ao editar)']]){const o=node('option',text);o.value=value;coverage.append(o);}
+  const coverageNote=node('output','A confirmação de inclusão desconta até o valor da parcela dos saldos manuais disponíveis. Não apaga o saldo original. Confira os meses antes de salvar.');historicalForm.append(coverageNote);
+  const preview=node('output','');historicalForm.append(preview);
+  const submitHistory=node('button','Cadastrar parcelas');submitHistory.type='submit';historicalForm.append(submitHistory);
+  let editing=null;
+  const monthValue=n=>Math.floor(n/12)+'-'+String(n%12+1).padStart(2,'0');
+  const resetHistory=()=>{editing=null;historicalForm.reset();start.value=monthName;target.value=cardKey;current.value='1';quantity.value='2';coverage.value='extra';submitHistory.textContent='Cadastrar parcelas';updateHistory();};
+  historicalForm.append(button('Cancelar edição',resetHistory));
+  function updateHistory(){
+    const startNumber=cardMonthNumber(start.value),n=Number(current.value),count=Number(quantity.value),cents=cardMoneyCents(price.value);
+    preview.textContent=Number.isInteger(n)&&Number.isInteger(count)&&n>=1&&count>=n&&count<=120?'De '+cardPeriodLabel(startNumber)+' ('+n+'/'+count+') até '+cardPeriodLabel(startNumber+count-n)+' · '+(count-n+1)+' cobrança(s) de '+formatBRL(cents/100)+'.':'';
+    if(coverage.value==='current'||coverage.value==='all'){
+      const affected=Object.keys(appState.data).filter(m=>{const v=cardMonthNumber(m);return v>=startNumber&&v<=startNumber+count-n&&(coverage.value==='all'||v===startNumber);});
+      coverageNote.textContent='Confirmo que a parcela já está incluída nestes saldos: '+affected.map(m=>getMonthLabel(m)+' ('+formatBRL(Math.min(cents,Math.max(0,cardInstallmentStatement(m,target.value).unresolvedCents+(editing&&target.value===cardKey?(editing.coverage?.[cardMonthNumber(m)]||0):0)))/100)+')').join('; ')+'. Apenas esses valores serão conciliados.';
+    }else coverageNote.textContent=coverage.value==='keep'?'Serão preservados os valores já conciliados, mesmo se a parcela mudar.':'As parcelas serão adicionadas. Se já estiverem em algum saldo manual, escolha uma das opções de inclusão para evitar duplicação.';
+  }
+  for(const input of [start,current,quantity,price,target,coverage])input.addEventListener('input',updateHistory);
+  for(const plan of cardHistoricalPlans(cardKey).filter(p=>!p.deleted)){
+    const row=node('p');row.append(node('strong',plan.name+' · '+formatBRL(plan.cents/100)+' · '+plan.number+'/'+plan.count+' em '+cardPeriodLabel(plan.startMonth)+' '));
+    row.append(button('Editar',()=>{editing=plan;title.value=plan.name;price.value=(plan.cents/100).toFixed(2);current.value=plan.number;quantity.value=plan.count;origin.value=monthValue(plan.originNumber);start.value=Object.keys(appState.data).find(m=>cardMonthNumber(m)===plan.startMonth);target.value=cardKey;coverage.value='keep';submitHistory.textContent='Salvar alterações';updateHistory();historicalForm.scrollIntoView({block:'nearest'});}));
+    row.append(button('Excluir',()=>{
+      if(!authorized()||!confirm('Excluir as cobranças deste parcelamento, inclusive as projeções futuras? O cadastro ficará preservado para auditoria. Valores antigos conciliados não voltarão a ser cobrados.'))return;
+      const original=appState.data[plan.storageMonth].cartoes[cardKey].historicalPlans.find(p=>p.id===plan.id);original.deleted=true;
+      syncHistoricalCardInvoices(cardKey);saveToStorage();renderAll();dialog.close();window.openCardInstallmentStatement(cardKey,monthName);
+    }));historicalList.append(row);
+  }
+  historicalForm.onsubmit=event=>{
+    event.preventDefault();if(!authorized())return;
+    const cents=cardMoneyCents(price.value),n=Number(current.value),count=Number(quantity.value),name=title.value.trim(),startNumber=cardMonthNumber(start.value),match=/^(\d{4})-(\d{2})$/.exec(origin.value),originNumber=match?Number(match[1])*12+Number(match[2])-1:NaN,key=target.value;
+    if(!name||!Number.isSafeInteger(cents)||cents<=0||!Number.isInteger(n)||!Number.isInteger(count)||n<1||count<n||count>120||!Number.isInteger(originNumber)||originNumber>=startNumber||!accountCardKeys().includes(key)||!Object.hasOwn(appState.data,start.value)){status.textContent='Confira nome, valor, parcelas e mês de compra anterior ao mês inicial.';return;}
+    if(coverage.value==='keep'&&(!editing||key!==cardKey)){status.textContent='Escolha como tratar o saldo manual do cartão de destino.';return;}
+    const normalized=name.toLocaleLowerCase();
+    const duplicateAuto=cardPurchaseLedger(key).purchases.some(p=>p.plan?.count>1&&p.sourceNumber===originNumber&&p.name.toLocaleLowerCase()===normalized&&p.plan.count===count&&cardInstallmentCents(p.plan,0)===cents);
+    const duplicateManual=cardHistoricalPlans(key).some(p=>!p.deleted&&!(key===cardKey&&p.id===editing?.id)&&p.originNumber===originNumber&&p.name.toLocaleLowerCase()===normalized&&p.count===count&&p.cents===cents);
+    if(duplicateAuto||duplicateManual){status.textContent='Esta compra já possui parcelamento neste cartão. Edite o cadastro existente para evitar duplicação.';return;}
+    const plan={id:editing&&key===cardKey?editing.id:'history_'+crypto.randomUUID(),name,cents,number:n,count,originNumber,startMonth:startNumber,coverage:coverage.value==='keep'?structuredClone(editing.coverage||{}):{},previousMonths:editing?[...(editing.previousMonths||[]),...Array.from({length:editing.count-editing.number+1},(_,i)=>editing.startMonth+i)]:[]};
+    if(coverage.value==='current'||coverage.value==='all'){
+      for(const month of Object.keys(appState.data)){
+        const number=cardMonthNumber(month);if(number<startNumber||number>startNumber+count-n||(coverage.value==='current'&&number!==startNumber))continue;
+        const oldCoverage=editing&&key===cardKey?(editing.coverage?.[number]||0):0;
+        const available=Math.max(0,cardInstallmentStatement(month,key).unresolvedCents+oldCoverage);
+        if(available)plan.coverage[number]=Math.min(cents,available);
+      }
+      if(!confirm('Confirmar que estas parcelas já estão incluídas nos saldos manuais indicados? Essa confirmação evita contar o mesmo valor duas vezes.'))return;
+    }
+    const lastYear=Math.floor((startNumber+count-n)/12);
+    for(let year=Number(getYearFromMonthKey(start.value))+1;year<=lastYear;year++)if(!AVAILABLE_YEARS.includes(String(year)))registerYearInSystem(String(year));
+    plan.previousMonths=[...new Set(plan.previousMonths)];
+    ensureAccountCard(key);
+    if(editing){
+      const old=appState.data[editing.storageMonth].cartoes[cardKey].historicalPlans.find(p=>p.id===editing.id);
+      if(key===cardKey)Object.assign(old,plan);else old.deleted=true;
+    }
+    if(!editing||key!==cardKey){const destination=appState.data[start.value].cartoes[key];destination.historicalPlans||=[];destination.historicalPlans.push(plan);}
+    syncHistoricalCardInvoices(cardKey);if(key!==cardKey)syncHistoricalCardInvoices(key);
+    saveToStorage();renderAll();dialog.close();window.openCardInstallmentStatement(key,monthName);
+  };
+  historicalBlock.append(historicalForm);dialog.append(historicalBlock);updateHistory();
+
   const available=Math.max(0,statement.unresolvedCents);
   if(available>0){
     const block=node('details',undefined,'card-installment-reconcile');block.append(node('summary','Identificar ou conciliar saldo antigo ('+formatBRL(available/100)+')'));

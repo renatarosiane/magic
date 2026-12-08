@@ -1,4 +1,4 @@
-import { validateSnapshot, isEmptySnapshot, errorMessage } from './core.js';
+import { validateSnapshot, isEmptySnapshot, errorMessage } from './core.js?v=historical_plans_v1';
 
 const config = window.MAGIC_CONFIG || {};
 const $ = id => document.getElementById(id);
@@ -122,7 +122,7 @@ async function boot(payload) {
   document.body.classList.remove('cloud-locked');
   if (!started) {
     const script = document.createElement('script');
-    script.src = './app.js?v=statement_nextmonth_v2';
+    script.src = './app.js?v=historical_plans_v1';
     await new Promise((resolve, reject) => { script.onload = resolve; script.onerror = reject; document.body.appendChild(script); });
     window.MagicApp.start();
     started = true;
