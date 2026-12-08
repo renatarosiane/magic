@@ -13,3 +13,9 @@ body #lunaMiniplayer {display:none!important;}
 /* Categories are plain text; their stored classification and filters are unchanged. */
 body .cat-tag {background:none!important;background-image:none!important;color:var(--text-main)!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;}
 body table:has(.row-reorder-handle) th.launch-select-cell {width:64px!important;min-width:64px;}
+/* The held row follows the pointer; surrounding rows slide into its place. */
+body .row-reorder-handle,body .row-reorder-handle * {touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+body .row-reorder-handle svg {pointer-events:none;}
+body .row-reordering {position:relative;z-index:20;opacity:.96;box-shadow:0 8px 20px #0003;transition:none!important;}
+body .row-reordering>td {background:var(--surface-alt)!important;}
+body.row-reorder-active {overscroll-behavior:contain;-webkit-user-select:none;}

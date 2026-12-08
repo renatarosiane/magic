@@ -43,13 +43,23 @@ window.MagicReorder=(()=>{
     saveToStorage();announce('Ordem dos lançamentos salva.');return true;
   }
   function restore(group,ids){const map=new Map(rows(group).map(row=>[row.dataset.rowId,row]));for(const id of ids)if(map.has(id))group.body.append(map.get(id));}
-  function cleanup(){if(!drag)return;drag.row.classList.remove('row-reordering');drag.handle.setAttribute('aria-pressed','false');document.body.classList.remove('row-reorder-active');if(drag.raf)cancelAnimationFrame(drag.raf);try{drag.capture.releasePointerCapture(drag.pointerId);}catch{}}
+  function cleanup(){if(!drag)return;drag.row.style.transform='';drag.row.style.willChange='';drag.row.classList.remove('row-reordering');drag.handle.setAttribute('aria-pressed','false');document.body.classList.remove('row-reorder-active');if(drag.raf)cancelAnimationFrame(drag.raf);try{drag.capture.releasePointerCapture(drag.pointerId);}catch{}}
   function cancel(){if(!drag)return;restore(drag.group,drag.before);cleanup();drag=null;}
   function reposition(x,y){
     if(!drag||!drag.moved)return;const {group,row}=drag;
     const bounds=group.body.getBoundingClientRect();if(x<bounds.left-50||x>bounds.right+50)return;
-    const candidates=rows(group).filter(r=>r!==row);const before=candidates.find(r=>y<r.getBoundingClientRect().top+r.getBoundingClientRect().height/2);
-    if(before)group.body.insertBefore(row,before);else group.body.append(row);
+    const candidates=rows(group).filter(r=>r!==row);
+    // Compare layout positions, independent of in-progress slide animations.
+    const before=candidates.find(r=>y<r.getBoundingClientRect().top-new DOMMatrixReadOnly(getComputedStyle(r).transform).m42+r.getBoundingClientRect().height/2);
+    const next=row.nextElementSibling;
+    if((before&&next!==before)||(!before&&next)){
+      const old=new Map(candidates.map(r=>[r,r.getBoundingClientRect().top]));
+      for(const r of candidates)r.getAnimations().forEach(a=>a.cancel());
+      if(before)group.body.insertBefore(row,before);else group.body.append(row);
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const r of candidates){const delta=old.get(r)-r.getBoundingClientRect().top;if(Math.abs(delta)>1)r.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:180,easing:'ease-out'});}
+    }
+    row.style.transform='none';
+    row.style.transform='translateY('+(y-drag.offsetY-row.getBoundingClientRect().top)+'px)';
   }
   function autoscroll(){
     if(!drag||!drag.moved)return;
@@ -66,21 +76,23 @@ window.MagicReorder=(()=>{
     reposition(drag.x,drag.y);if(drag)drag.raf=requestAnimationFrame(autoscroll);
   }
   document.addEventListener('pointerdown',event=>{
-    const handle=event.target.closest?.('.row-reorder-handle');if(!handle||event.button!==0||drag)return;
+    const handle=event.target.closest?.('.row-reorder-handle');if(!handle||(event.pointerType==='mouse'&&event.button!==0)||event.isPrimary===false||drag)return;
     const row=handle.closest('tr'),group=groups().find(g=>g.body===row.parentElement),owner=window.MAGIC_BOOTSTRAP.userId,month=appState.currentMonth;
     if(!group||!permitted(owner,month))return;event.preventDefault();event.stopPropagation();
-    drag={row,group,handle,owner,month,pointerId:event.pointerId,before:rows(group).map(r=>r.dataset.rowId),x:event.clientX,y:event.clientY,startY:event.clientY,moved:false};
-    drag.capture=document.documentElement;drag.capture.setPointerCapture(event.pointerId);handle.setAttribute('aria-pressed','true');
+    drag={row,group,handle,owner,month,pointerId:event.pointerId,before:rows(group).map(r=>r.dataset.rowId),x:event.clientX,y:event.clientY,startY:event.clientY,offsetY:event.clientY-row.getBoundingClientRect().top,moved:false};
+    drag.capture=document.documentElement;try{drag.capture.setPointerCapture(event.pointerId);}catch{};handle.setAttribute('aria-pressed','true');
   });
   document.addEventListener('pointermove',event=>{
     if(!drag||event.pointerId!==drag.pointerId)return;
     if(!permitted(drag.owner,drag.month)){cancel();return;}
     drag.x=event.clientX;drag.y=event.clientY;
     if(!drag.moved&&Math.abs(drag.y-drag.startY)<5)return;
-    if(!drag.moved){drag.moved=true;drag.row.classList.add('row-reordering');document.body.classList.add('row-reorder-active');drag.raf=requestAnimationFrame(autoscroll);}
+    if(!drag.moved){drag.moved=true;drag.row.classList.add('row-reordering');drag.row.style.willChange='transform';document.body.classList.add('row-reorder-active');drag.raf=requestAnimationFrame(autoscroll);}
     event.preventDefault();reposition(drag.x,drag.y);
   },{passive:false});
   document.addEventListener('pointerup',event=>{if(!drag||event.pointerId!==drag.pointerId)return;const current=drag;cleanup();drag=null;if(current.moved)finish(current.group,current.owner,current.month,current.before);});
+  document.addEventListener('contextmenu',event=>{if(event.target.closest?.('.row-reorder-handle'))event.preventDefault();});
+  document.addEventListener('touchmove',event=>{if(drag)event.preventDefault();},{passive:false});
   document.addEventListener('pointercancel',cancel);document.addEventListener('lostpointercapture',event=>{if(drag&&event.target===drag.capture&&event.pointerId===drag.pointerId)cancel();});
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&drag){event.preventDefault();cancel();return;}
