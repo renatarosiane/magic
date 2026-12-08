@@ -156,9 +156,9 @@ body[data-accent] #monthScrollSlider::-moz-range-thumb:active {background:var(--
 body[data-accent] input[type="range"]::-webkit-slider-runnable-track {background:var(--line)!important;border-color:var(--line)!important;}
 body[data-accent] input[type="range"]::-moz-range-track,body[data-accent] input[type="range"]::-moz-range-progress {background:var(--line)!important;border-color:var(--line)!important;}
 body .card-pastel {box-shadow:0 3px 14px #00000007!important;}
-/* Month navigation keeps only the selected month and the scroll line. */
-body[data-accent] .month-tabs-box {border:0!important;box-shadow:none!important;background:transparent!important;}
-body[data-accent] #monthTabs {border:0!important;box-shadow:none!important;background:transparent!important;}
+/* Rounded month border stays separate from the drag slider. */
+body[data-accent] .month-tabs-box {border:0!important;box-shadow:none!important;background:transparent!important;gap:7px;}
+body[data-accent] #monthTabs {border:1px solid var(--line)!important;border-radius:999px;box-shadow:none!important;background:var(--surface)!important;}
 body[data-accent] #monthScrollSlider:focus-visible {outline:2px solid var(--accent-text);outline-offset:0;}
 /* Separate full-width summary rows, preserving label/value alignment. */
 body[data-accent] #view-cartoes .card-invoice-footer {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-top:14px;background:transparent!important;border:0!important;}
