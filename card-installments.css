@@ -1,0 +1,31 @@
+.card-installment-label {font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0;cursor:pointer;}
+.card-installment-label:hover {text-decoration:underline;}
+.card-installments-dialog {width:min(900px,calc(100% - 32px));max-width:calc(100% - 32px);max-height:90dvh;margin:auto;padding:22px;border:1px solid var(--line,#dfb8ca);border-radius:20px;background:var(--surface,#fff);color:var(--text-main,#302633);font-family:'Plus Jakarta Sans',Arial,sans-serif;box-sizing:border-box;overflow:auto;}
+.card-installments-dialog::backdrop {background:#19101d88;}
+.card-installments-dialog h2 {font:600 20px 'Quicksand',Arial,sans-serif;margin:0;}
+.card-installments-header {display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:12px;}
+.card-installments-dialog p {margin:10px 0;line-height:1.6;}
+.card-installments-note,.card-installments-dialog small,.card-installment-fields dt {font-size:13px;color:var(--text-muted,#6d6070);}
+.card-installments-list {display:grid;gap:12px;margin:18px 0;}
+.card-installment-line {border:1px solid var(--line,#eadce4);border-radius:13px;padding:14px;}
+.card-installment-main,.card-installment-total {display:flex;justify-content:space-between;gap:12px;align-items:start;}
+.card-installment-main strong:first-child {overflow-wrap:anywhere;}
+.card-installment-main strong:last-child {white-space:nowrap;}
+.card-installment-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px 16px;margin:13px 0;}
+.card-installment-fields dd {margin:4px 0 0;font-size:14px;}
+.card-installment-total {border-top:1px solid var(--accent,#edb3ce);padding-top:15px;flex-wrap:wrap;}
+.card-installments-dialog button {font:inherit;border:1px solid var(--accent,#eaa8c6);border-radius:9px;padding:7px 11px;background:var(--surface,#fff);color:var(--accent-text,#9a3265);cursor:pointer;min-height:35px;}
+.card-installments-dialog button:hover {background:var(--surface-alt,#faf6f9);}
+.card-installment-actions {margin:16px 0;}
+.card-installments-dialog details {margin:15px 0;padding:10px;border:1px solid var(--line,#eadce4);border-radius:10px;}
+.card-installments-dialog summary {cursor:pointer;font-weight:600;line-height:1.5;}
+.card-installment-reconcile form {display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px;}
+.card-installment-reconcile label {display:flex;flex-direction:column;gap:5px;font-size:14px;min-width:0;}
+.card-installment-reconcile input,.card-installment-reconcile select {width:100%;min-width:0;max-width:100%;padding:9px;font:inherit;border:1px solid var(--line,#eadce4);border-radius:8px;background:var(--surface,#fff);color:var(--text-main,#302633);box-sizing:border-box;}
+.card-installment-reconcile label:has(input[type="checkbox"]) {grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;}
+.card-installment-reconcile input[type="checkbox"] {width:20px;height:20px;flex-shrink:0;}
+.card-installment-reconcile output {grid-column:1/-1;line-height:1.5;color:var(--text-muted,#6d6070);font-size:13px;}
+.card-installment-status {color:var(--accent-text,#9a3265);}
+.card-installments-dialog [hidden] {display:none!important;}
+.card-installments-dialog button:disabled {opacity:.45;cursor:default;}
+@media(max-width:700px) {.card-installments-dialog {padding:16px;}.card-installments-header {align-items:start;}.card-installments-dialog h2 {font-size:18px;}.card-installment-main {flex-wrap:wrap;}.card-installment-fields {grid-template-columns:repeat(2,minmax(0,1fr));}.card-installment-reconcile form {grid-template-columns:minmax(0,1fr);}.card-installment-reconcile input,.card-installment-reconcile select {font-size:16px;}}

@@ -520,7 +520,7 @@ function cardMonthNumber(monthName) {
 }
 
 function cardInstallmentCents(schedule, offset) {
-  if (!schedule || schedule.count < 2 || offset < 0 || offset >= schedule.count) return 0;
+  if (!schedule || !Number.isSafeInteger(schedule.totalCents) || schedule.totalCents < 0 || !Number.isInteger(schedule.count) || schedule.count < 2 || schedule.count > 120 || !Number.isInteger(offset) || offset < 0 || offset >= schedule.count) return 0;
   const regular = Math.floor(schedule.totalCents / schedule.count);
   return regular + (offset < schedule.totalCents % schedule.count ? 1 : 0);
 }
@@ -542,20 +542,108 @@ function setCardPurchaseFromForm(item, amount, count) {
   setCardPurchaseAmount(item, amount, count);
 }
 
-function calculateCardInstallments(monthName, cardKey) {
-  const month = cardMonthNumber(monthName);
-  let first = 0;
-  let carried = 0;
-  for (const source of MONTH_ORDER) {
-    const offset = month - cardMonthNumber(source);
-    if (offset < 0) continue;
-    for (const item of appState.data[source]?.cartoes?.[cardKey]?.items || []) {
-      const cents = cardInstallmentCents(item.installmentPlan, offset);
-      if (offset === 0) first += cents;
-      else carried += cents;
+function validCardSchedule(plan) {
+  return Boolean(plan && Number.isSafeInteger(plan.totalCents) && plan.totalCents >= 0
+    && Number.isInteger(plan.count) && plan.count >= 1 && plan.count <= 120);
+}
+function cardMoneyCents(value) {
+  const cents = Math.round(Number(value || 0) * 100);
+  return Number.isSafeInteger(cents) ? cents : 0;
+}
+function cardPeriodLabel(number) {
+  return BASE_MONTH_NAMES_UPPER[((number % 12) + 12) % 12] + ' ' + Math.floor(number / 12);
+}
+function cardPurchaseLedger(cardKey) {
+  const purchases = [], warnings = [], seen = new Map();
+  const months = Object.keys(appState.data).sort((a,b) => cardMonthNumber(a)-cardMonthNumber(b));
+  for (const sourceMonth of months) {
+    const sourceNumber = cardMonthNumber(sourceMonth);
+    const items = appState.data[sourceMonth]?.cartoes?.[cardKey]?.items || [];
+    items.forEach((item,index) => {
+      const plan = validCardSchedule(item.installmentPlan) ? item.installmentPlan : null;
+      const purchaseId = String(item.id || sourceMonth + '_sem_id_' + index);
+      // Installment purchases have a global identity. Cash entries may reuse legacy IDs in other months.
+      const key = cardKey + ':' + (plan?.count > 1 ? '' : sourceMonth + ':') + purchaseId;
+      if (seen.has(key)) {
+        warnings.push({ code:'duplicate', purchaseId, sourceMonth, name:item.referencia || 'Compra sem nome', message:'Registro repetido preservado no histórico e contado uma única vez.' });
+        return;
+      }
+      const name = String(item.referencia || '').trim();
+      if (!item.id || !name) warnings.push({code:'identity',purchaseId,sourceMonth,message:'Compra sem nome ou identificador: confira o registro de origem.'});
+      if (item.installmentPlan && !plan) warnings.push({code:'schedule',purchaseId,sourceMonth,message:'Parcelamento inválido: valor registrado mantido somente no mês de origem, sem projetar parcelas inválidas.'});
+      const cents = plan ? plan.count > 1 ? cardInstallmentCents(plan,0) : plan.totalCents : cardMoneyCents(item.valor);
+      if (plan && cents !== cardMoneyCents(item.valor)) warnings.push({code:'amount',purchaseId,sourceMonth,message:'Valor da compra divergente do parcelamento; a apuração utiliza o plano em centavos.'});
+      const purchase = {key,purchaseId,name:name || 'Compra sem nome · '+purchaseId,sourceMonth,sourceNumber,item,plan,cents};
+      seen.set(key,purchase);purchases.push(purchase);
+    });
+  }
+  return {purchases,warnings};
+}
+function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(cardKey)) {
+  const month = cardMonthNumber(monthName),card = appState.data[monthName]?.cartoes?.[cardKey] || {};
+  const entries = [],warnings = [...ledger.warnings];
+  let first = 0,carried = 0;
+  for (const purchase of ledger.purchases) {
+    if (!purchase.plan || purchase.plan.count < 2) continue;
+    const offset = month-purchase.sourceNumber,cents = cardInstallmentCents(purchase.plan,offset);
+    if (offset < 0 || offset >= purchase.plan.count) continue;
+    if (offset === 0) first += cents;else carried += cents;
+    entries.push({kind:'automatic',id:purchase.key+':'+(offset+1),purchaseId:purchase.purchaseId,name:purchase.name,
+      sourceMonth:purchase.sourceMonth,originNumber:purchase.sourceNumber,number:offset+1,count:purchase.plan.count,
+      competenceNumber:month,paymentNumber:month+1,cents,coveredCents:0});
+  }
+  const rawManualCents = cardMoneyCents(card.parcelasAnteriores);
+  let remaining = Math.max(0,rawManualCents),coveredCents = 0,identifiedCents = 0,retiredCents = 0;
+  const used = new Set();
+  for (const part of card.manualInstallmentParts || []) {
+    if (!Number.isSafeInteger(part.cents) || part.cents <= 0) {warnings.push({code:'manual',message:'Identificação manual com valor inválido; saldo original preservado.'});continue;}
+    const identity = part.kind+':'+part.purchaseId+':'+part.number;
+    if (used.has(identity)) {warnings.push({code:'manual-duplicate',message:'Vínculo manual repetido ignorado na apuração.'});continue;}
+    used.add(identity);
+    if (part.kind === 'automatic') {
+      const entry = entries.find(e=>e.purchaseId === part.purchaseId && e.number === part.number);
+      if (!entry) {
+        const source=part.source;
+        if(source&&String(source.name||'').trim()&&Number.isInteger(source.originNumber)&&Number.isInteger(source.count)
+          &&source.count>=part.number&&month-source.originNumber+1===part.number){
+          const cents=Math.min(part.cents,remaining);coveredCents+=cents;retiredCents+=cents;remaining-=cents;
+          warnings.push({code:'manual-retired',message:source.name+': compra encerrada ou removida; o valor antigo conciliado não foi cobrado novamente.'});
+        }else warnings.push({code:'manual-stale',message:'Um vínculo manual não possui origem válida; saldo preservado para revisão.'});
+        continue;
+      }
+      const cents = Math.min(part.cents,remaining);
+      entry.coveredCents += cents;coveredCents += cents;remaining -= cents;
+      if(cents!==entry.cents)warnings.push({code:'manual-repriced',message:entry.name+': a parcela atual substitui o valor antigo conciliado, sem repetir o saldo anterior.'});
+      if (cents !== part.cents) warnings.push({code:'manual-limit',message:'Conciliação limitada ao saldo manual disponível.'});
+    } else if (part.kind === 'identified') {
+      let origin;
+      for (const data of Object.values(appState.data)) {
+        origin = data.cartoes?.[cardKey]?.manualInstallmentSources?.find(s=>s.id===part.purchaseId);
+        if (origin) break;
+      }
+      if (!origin || !String(origin.name||'').trim() || !Number.isInteger(origin.originNumber) || !Number.isInteger(origin.count)
+        || origin.count < 1 || origin.count > 120 || month-origin.originNumber+1 !== part.number || part.number < 1 || part.number > origin.count) {
+        warnings.push({code:'manual-source',message:'Origem manual ausente ou inconsistente; valor mantido como saldo sem identificação.'});continue;
+      }
+      const cents = Math.min(part.cents,remaining);
+      if (cents > 0) entries.push({kind:'identified',id:identity,purchaseId:origin.id,name:origin.name,originNumber:origin.originNumber,
+        number:part.number,count:origin.count,competenceNumber:month,paymentNumber:month+1,cents});
+      identifiedCents += cents;remaining -= cents;
+      if (cents !== part.cents) warnings.push({code:'manual-limit',message:'Identificação limitada ao saldo manual disponível.'});
     }
   }
-  return { first, carried };
+  const unresolvedCents = rawManualCents < 0 ? rawManualCents : remaining;
+  if (unresolvedCents !== 0) entries.push({kind:'unresolved',id:'unresolved',purchaseId:null,
+    name:rawManualCents < 0 ? 'Crédito manual sem compra vinculada' : 'Saldo antigo sem compra vinculada',
+    number:null,count:null,originNumber:null,competenceNumber:month,paymentNumber:month+1,cents:unresolvedCents});
+  const totalCents = entries.reduce((sum,entry)=>sum+entry.cents,0);
+  return {entries,warnings,first,carried,rawManualCents,coveredCents,identifiedCents,unresolvedCents,
+    manualCents:rawManualCents-coveredCents,retiredCents,totalCents,competenceNumber:month,paymentNumber:month+1};
+}
+
+function calculateCardInstallments(monthName,cardKey) {
+  const statement=cardInstallmentStatement(monthName,cardKey);
+  return {first:statement.first,carried:statement.carried};
 }
 
 function accountCardKeys() {
@@ -687,37 +775,31 @@ window.manageAccountPeople = function() {
 }
 
 function calculateCardTotals(monthName = appState.currentMonth) {
-  const byCard = Object.create(null);
-  const debtors = Object.create(null);
-  let totalFaturas = 0, totalDebtors = 0, totalMeu = 0;
+  const byCard=Object.create(null),debtors=Object.create(null);
+  let totalFaturaCents=0,totalDebtorCents=0,totalMeuCents=0;
   for (const key of accountCardKeys()) {
-    const card = appState.data[monthName]?.cartoes?.[key] || { items: [], parcelasAnteriores: 0 };
-    const installments = calculateCardInstallments(monthName, key);
-    let gastoMes = 0, cardDebtors = 0;
-    for (const item of card.items) {
-      const value = Number(item.valor) || 0;
-      gastoMes += value;
-      const person = getItemDebtor(item);
-      if (!person) continue;
-      const personKey = person.toLowerCase();
-      if (!debtors[personKey]) debtors[personKey] = { name: person, mp: 0, nu: 0, total: 0, cards: Object.create(null) };
-      debtors[personKey].cards[key] = (debtors[personKey].cards[key] || 0) + value;
-      if (key === 'mercadopago') debtors[personKey].mp += value;
-      if (key === 'nubank') debtors[personKey].nu += value;
-      debtors[personKey].total += value;
-      cardDebtors += value;
+    const ledger=cardPurchaseLedger(key),statement=cardInstallmentStatement(monthName,key,ledger);
+    let gastoCents=0,debtorCents=0;
+    for (const purchase of ledger.purchases.filter(p=>p.sourceMonth===monthName)) {
+      const value=purchase.cents;gastoCents+=value;
+      const person=getItemDebtor(purchase.item);if(!person)continue;
+      const personKey=person.toLowerCase();
+      if(!debtors[personKey])debtors[personKey]={name:person,mp:0,nu:0,total:0,cards:Object.create(null)};
+      const debtor=debtors[personKey];
+      debtor.cards[key]=Math.round((Math.round((debtor.cards[key]||0)*100)+value))/100;
+      if(key==='mercadopago')debtor.mp=Math.round(Math.round(debtor.mp*100)+value)/100;
+      if(key==='nubank')debtor.nu=Math.round(Math.round(debtor.nu*100)+value)/100;
+      debtor.total=Math.round(Math.round(debtor.total*100)+value)/100;debtorCents+=value;
     }
-    const manual = Number(card.parcelasAnteriores) || 0;
-    const faturaFinal = manual + gastoMes + installments.carried / 100;
-    byCard[key] = { parcelasAnteriores: manual + (installments.first + installments.carried) / 100,
-      gastoMes, marcos: cardDebtors, totalDebtors: cardDebtors, meu: gastoMes - cardDebtors, faturaFinal, installments };
-    totalFaturas += faturaFinal;
-    totalDebtors += cardDebtors;
-    totalMeu += gastoMes - cardDebtors;
+    const invoiceCents=statement.manualCents+gastoCents+statement.carried;
+    byCard[key]={parcelasAnteriores:statement.totalCents/100,gastoMes:gastoCents/100,marcos:debtorCents/100,
+      totalDebtors:debtorCents/100,meu:(gastoCents-debtorCents)/100,faturaFinal:invoiceCents/100,
+      installments:{first:statement.first,carried:statement.carried},statement};
+    totalFaturaCents+=invoiceCents;totalDebtorCents+=debtorCents;totalMeuCents+=gastoCents-debtorCents;
   }
-  const empty = { parcelasAnteriores: 0, gastoMes: 0, marcos: 0, totalDebtors: 0, meu: 0, faturaFinal: 0, installments: { first: 0, carried: 0 } };
-  return { byCard, mp: byCard.mercadopago || empty, nu: byCard.nubank || empty,
-    totalFaturas, totalDebtors, totalMeu, totalMarcos: debtors.marcos?.total || 0, debtors };
+  const empty={parcelasAnteriores:0,gastoMes:0,marcos:0,totalDebtors:0,meu:0,faturaFinal:0,installments:{first:0,carried:0}};
+  return {byCard,mp:byCard.mercadopago||empty,nu:byCard.nubank||empty,totalFaturas:totalFaturaCents/100,
+    totalDebtors:totalDebtorCents/100,totalMeu:totalMeuCents/100,totalMarcos:debtors.marcos?.total||0,debtors};
 }
 
 function syncCardInvoice(month, reference, dueDay, total) {
@@ -2347,8 +2429,8 @@ function renderCartoesTab(monthObj, highlightId) {
         <div class="card-title-group"><h2>${escapeHtml(cardDisplayName(key))}${config.archived ? ' · Arquivado' : ''}</h2></div>
         <div class="account-card-controls"></div>
       </div>
-      <div class="parcelas-anteriores-bar"><span>Parcelas anteriores ${next ? '(' + getMonthLabel(next) + ')' : ''}</span>
-        <button type="button" class="btn-edit-row account-card-manual" title="Editar somente o valor manual">${formatBRL(total.parcelasAnteriores)}</button></div>
+      <div class="parcelas-anteriores-bar"><button type="button" class="card-installment-label" aria-haspopup="dialog" title="Ver compras e parcelas">Parcelas anteriores ${next ? '(' + getMonthLabel(next) + ')' : ''}</button>
+        <button type="button" class="btn-edit-row account-card-manual" title="Ver extrato e origem das parcelas" aria-haspopup="dialog">${formatBRL(total.parcelasAnteriores)}</button></div>
       <div class="table-wrapper saidas-scroll"><table class="pastel-table"><thead><tr>
         <th>Dia</th><th>Referência</th><th>Categoria</th><th>Quem deve?</th><th>Valor</th><th></th>
       </tr></thead><tbody></tbody></table></div>
@@ -2385,8 +2467,9 @@ function renderCartoesTab(monthObj, highlightId) {
     }
     controls.insertBefore(pasteButton, controls.children[1] || null);
     panel.querySelector('.account-card-manual').onclick = () => {
-      ensureAccountCard(key); window.editParcelasAnteriores(key);
+      window.openCardInstallmentStatement(key);
     };
+    panel.querySelector('.card-installment-label').onclick = () => window.openCardInstallmentStatement(key);
     const tbody = panel.querySelector('tbody');
     const category = appState.filterCardCategoria || 'all';
     const person = appState.filterCardMarcos || 'all';
