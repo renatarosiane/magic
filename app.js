@@ -1932,11 +1932,17 @@ function getCategoryColorHex(titulo) {
   return '#C4B7D9';
 }
 
-function sortOrderDay(d) {
-  const n = parseInt(d, 10);
-  if (!isNaN(n)) return n;
-  if (d === '-') return 98;
-  return 99;
+function sortOrderDay(d, month = appState.currentMonth) {
+  const raw=String(d ?? '').trim();
+  const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const local=raw.match(/^(\d{1,2})(?:\s*[-/]\s*(\d{1,2})(?:\s*[-/]\s*(\d{4}))?)?$/);
+  if(!iso&&!local)return Number.MAX_SAFE_INTEGER;
+  const year=Number(iso?iso[1]:local[3]||getYearFromMonthKey(month));
+  const number=Number(iso?iso[2]:local[2]||cardMonthNumber(month)%12+1);
+  const day=Number(iso?iso[3]:local[1]);
+  const date=new Date(Date.UTC(year,number-1,day));
+  if(date.getUTCFullYear()!==year||date.getUTCMonth()!==number-1||date.getUTCDate()!==day)return Number.MAX_SAFE_INTEGER;
+  return year*10000+number*100+day;
 }
 
 // ==========================================
@@ -2564,7 +2570,7 @@ function renderCartoesTab(monthObj, highlightId) {
     const tbody = panel.querySelector('tbody');
     const category = appState.filterCardCategoria || 'all';
     const person = appState.filterCardMarcos || 'all';
-    for (const item of card.items) {
+    for (const item of [...card.items].sort((a,b)=>sortOrderDay(a.data)-sortOrderDay(b.data))) {
       const debtor = getItemDebtor(item);
       if (category !== 'all' && (item.titulo || 'compras').toLowerCase() !== category) continue;
       if (person === 'meu' && debtor) continue;
@@ -6975,6 +6981,7 @@ function startMagicApp() {
           item.referencia = ref;
           item.valor = Number(val.toFixed(2));
           const receivedAt = document.getElementById('inputReceivedAt').value;
+          if(item.receivedAt !== receivedAt && appState.rowOrder) delete appState.rowOrder['entradas:'+appState.currentMonth];
           if (receivedAt) item.receivedAt = receivedAt;
           else delete item.receivedAt;
           saveToStorage();
@@ -7010,6 +7017,7 @@ function startMagicApp() {
           item.referencia = ref;
           if (item.installmentPlan) setCardPurchaseFromForm(item, val, count);
           else item.valor = Number(val.toFixed(2));
+          if(item.data !== dataPag && appState.rowOrder) delete appState.rowOrder[type.startsWith('card_') ? 'card:'+appState.currentMonth+':'+type.slice(5) : 'saidas:'+appState.currentMonth];
           item.data = dataPag;
           item.titulo = titulo;
           item.devedor = debtorName;
@@ -7038,6 +7046,7 @@ function startMagicApp() {
         if (item) {
           item.referencia = ref;
           item.valor = Number(val.toFixed(2));
+          if(item.data !== dataPag && appState.rowOrder) delete appState.rowOrder['saidas:'+appState.currentMonth];
           item.data = dataPag;
           item.titulo = titulo;
           const parsedP = parseInstallmentRef(ref);

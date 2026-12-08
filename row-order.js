@@ -2,15 +2,15 @@
 window.MagicReorder=(()=>{
   let drag=null,live;
   const icon='<svg viewBox="0 0 18 18" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg>';
-  function orderIds(ids,saved=[]){const current=[...new Set(ids.map(String))],valid=new Set(current),known=[...new Set((Array.isArray(saved)?saved:[]).filter(id=>typeof id==='string'&&valid.has(id)))];const seen=new Set(known);return [...known,...current.filter(id=>!seen.has(id))];}
+  function orderIds(ids,saved=[],chronological=false){const current=[...new Set(ids.map(String))],valid=new Set(current),known=[...new Set((Array.isArray(saved)?saved:[]).filter(id=>typeof id==='string'&&valid.has(id)))];const seen=new Set(known);if(!chronological)return [...known,...current.filter(id=>!seen.has(id))];const result=[...known];for(const id of current.filter(id=>!seen.has(id))){const index=current.indexOf(id),next=current.slice(index+1).find(candidate=>result.includes(candidate));if(next)result.splice(result.indexOf(next),0,id);else result.push(id);}return result;}
   function mergeVisibleOrder(base,visible){const eligible=new Set(visible),queue=[...visible];return base.map(id=>eligible.has(id)?queue.shift():id);}
   function groups(){
     const month=getMonthData(),key=appState.currentMonth;
-    const result=[{body:document.getElementById('tbodyEntradas'),scope:'entradas:'+key,ids:month.entradas.map(i=>String(i.id))},
+    const result=[{body:document.getElementById('tbodyEntradas'),scope:'entradas:'+key,ids:[...month.entradas].sort((a,b)=>sortOrderDay(a.receivedAt)-sortOrderDay(b.receivedAt)).map(i=>String(i.id))},
       {body:document.getElementById('tbodySaidas'),scope:'saidas:'+key,ids:[...month.saidas].sort((a,b)=>sortOrderDay(a.data)-sortOrderDay(b.data)).map(i=>String(i.id))},
       {body:document.getElementById('tbodyDailyInvestments'),scope:'investimentos',ids:appState.dailyInvestments.map(i=>'daily_'+i.id)},
       {body:document.getElementById('tbodyInvestimentos'),scope:'monthly-investments:'+key,ids:month.investimentos.map(i=>String(i.id))}];
-    for(const panel of document.querySelectorAll('[data-card-id]'))result.push({body:panel.querySelector('tbody'),scope:'card:'+key+':'+panel.dataset.cardId,ids:(month.cartoes[panel.dataset.cardId]?.items||[]).map(i=>String(i.id))});
+    for(const panel of document.querySelectorAll('[data-card-id]'))result.push({body:panel.querySelector('tbody'),scope:'card:'+key+':'+panel.dataset.cardId,ids:[...(month.cartoes[panel.dataset.cardId]?.items||[])].sort((a,b)=>sortOrderDay(a.data)-sortOrderDay(b.data)).map(i=>String(i.id))});
     return result.filter(g=>g.body);
   }
   function rows(group){return [...group.body.querySelectorAll(':scope > tr[data-row-id]')];}
@@ -20,7 +20,7 @@ window.MagicReorder=(()=>{
     if(drag)cancel();
     const saved=appState.rowOrder||{};
     for(const group of groups()){
-      const list=rows(group),rank=new Map(orderIds(group.ids,saved[group.scope]).map((id,index)=>[id,index]));
+      const list=rows(group),rank=new Map(orderIds(group.ids,saved[group.scope],true).map((id,index)=>[id,index]));
       list.sort((a,b)=>(rank.get(a.dataset.rowId)??Infinity)-(rank.get(b.dataset.rowId)??Infinity));
       for(const row of list)group.body.append(row);
     }
@@ -36,7 +36,7 @@ window.MagicReorder=(()=>{
   function finish(group,owner,month,before){
     if(!permitted(owner,month)){restore(group,before);return false;}
     const after=rows(group).map(row=>row.dataset.rowId);if(after.join('\u0000')===before.join('\u0000'))return false;
-    const canonical=orderIds(group.ids,appState.rowOrder?.[group.scope]);
+    const canonical=orderIds(group.ids,appState.rowOrder?.[group.scope],true);
     appState.rowOrder||={};appState.rowOrder[group.scope]=mergeVisibleOrder(canonical,after);
     // Rebind selection against identities and the new visible range. Keep unsaved inputs intact.
     window.MagicAnalysis?.render();decorate();window.MagicAppearance?.annotate();
