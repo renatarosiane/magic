@@ -623,12 +623,12 @@ function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(
   let first = 0,carried = 0;
   for (const purchase of ledger.purchases) {
     if (!purchase.plan || purchase.plan.count < 2) continue;
-    const offset = month-purchase.sourceNumber-1,cents = cardInstallmentCents(purchase.plan,offset);
-    if (offset < 0 || offset >= purchase.plan.count) continue;
+    const offset = month-purchase.sourceNumber,cents = cardInstallmentCents(purchase.plan,offset);
+    if (offset <= 0 || offset >= purchase.plan.count) continue;
     if (offset === 0) first += cents;else carried += cents;
     entries.push({kind:'automatic',id:purchase.key+':'+(offset+1),purchaseId:purchase.purchaseId,name:purchase.name,
       sourceMonth:purchase.sourceMonth,originNumber:purchase.sourceNumber,number:offset+1,count:purchase.plan.count,
-      competenceNumber:month,paymentNumber:month,cents,coveredCents:0});
+      competenceNumber:month,paymentNumber:month+1,cents,coveredCents:0});
   }
   const historical=cardHistoricalAt(cardKey,month,ledger);entries.push(...historical.entries);warnings.push(...historical.warnings);
   const rawManualCents = cardMoneyCents(card.parcelasAnteriores);
@@ -640,7 +640,10 @@ function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(
     if (used.has(identity)) {warnings.push({code:'manual-duplicate',message:'Vínculo manual repetido ignorado na apuração.'});continue;}
     used.add(identity);
     if (part.kind === 'automatic') {
-      const entry = entries.find(e=>e.purchaseId === part.purchaseId && e.number === part.number);
+      // Older reconciliation links use payment-month numbering. Keep their
+      // financial allocation without rewriting saved links or manual schedules.
+      const entry = entries.find(e=>e.kind==='automatic' && e.purchaseId === part.purchaseId
+        && (e.number === part.number || (part.source?.numberingBasis !== 'purchase-month' && e.number === part.number+1)));
       if (!entry) {
         const source=part.source;
         if(source&&String(source.name||'').trim()&&Number.isInteger(source.originNumber)&&Number.isInteger(source.count)
@@ -832,7 +835,8 @@ function calculateCardTotals(monthName = appState.currentMonth) {
       debtor.total=Math.round(Math.round(debtor.total*100)+value)/100;debtorCents+=value;
     }
     // Purchases entered this month are paid NEXT month. The statement above
-    // describes installments payable THIS month, so never reuse its offsets here.
+    // excludes the first installment (already listed as a purchase this month).
+    // Keep invoice projection independent of the statement and manual history.
     let projectedFirst=0,projectedCarried=0;
     const projectionMonth=cardMonthNumber(monthName);
     for(const p of ledger.purchases){
@@ -2540,7 +2544,10 @@ function renderCartoesTab(monthObj, highlightId) {
       if (item.id === highlightId) row.classList.add('luna-spotlight-3s');
       for (const field of ['data', 'referencia', 'titulo']) {
         const cell = document.createElement('td');
-        cell.className = 'editable-cell'; cell.textContent = item[field] || '—';
+        cell.className = 'editable-cell';
+        cell.textContent = field==='referencia' && validCardSchedule(item.installmentPlan) && item.installmentPlan.count>1
+          ? String(item[field]||'Compra sem nome').replace(/\s+1\s*\/\s*\d+\s*$/,'')+' 1/'+item.installmentPlan.count
+          : item[field] || '—';
         cell.onclick = event => window.editCardItemInline(key, item.id, field, event);
         row.append(cell);
       }

@@ -9,8 +9,8 @@ window.openCardInstallmentStatement = function(cardKey,monthName = appState.curr
   const node=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
   const button=(label,action)=>{const b=node('button',label);b.type='button';b.onclick=action;return b;};
   const header=node('header',undefined,'card-installments-header');header.append(node('h2','Parcelas Anteriores — '+cardDisplayName(cardKey)));header.firstChild.id='cardInstallmentTitle';header.append(button('Fechar',()=>dialog.close()));dialog.append(header);
-  dialog.append(node('p','Fatura de '+cardPeriodLabel(statement.paymentNumber)+' · lançamentos de '+cardPeriodLabel(statement.competenceNumber)));
-  dialog.append(node('p','Este extrato mostra somente parcelas cobradas neste mês, de compras feitas em meses anteriores. Para compras novas, a primeira parcela vence no mês seguinte ao da compra. O histórico manual continua da parcela informada.','card-installments-note'));
+  dialog.append(node('p','Parcelas na aba de '+cardPeriodLabel(statement.competenceNumber)));
+  dialog.append(node('p','Nas compras automáticas, a aba da compra representa 1/N; nos meses seguintes a contagem avança para 2/N, 3/N e assim por diante. O pagamento ocorre no mês seguinte à aba. Os históricos manuais mantêm a parcela e o calendário informados no cadastro.','card-installments-note'));
   const list=node('div',undefined,'card-installments-list');
   for (const entry of statement.entries) {
     const article=node('article',undefined,'card-installment-line');article.dataset.purchaseId=entry.purchaseId||'';
@@ -152,7 +152,7 @@ window.openCardInstallmentStatement = function(cardKey,monthName = appState.curr
       let part;
       if(mode.value==='automatic'){
         const entry=automaticEntries.find(e=>e.id===automatic.value);if(!entry||cents>entry.cents-entry.coveredCents){status.textContent='O vínculo não pode ultrapassar o valor da parcela.';return;}
-        part={id:crypto.randomUUID(),kind:'automatic',purchaseId:entry.purchaseId,number:entry.number,cents,source:{name:entry.name,originNumber:entry.originNumber,count:entry.count}};
+        part={id:crypto.randomUUID(),kind:'automatic',purchaseId:entry.purchaseId,number:entry.number,cents,source:{name:entry.name,originNumber:entry.originNumber,count:entry.count,numberingBasis:'purchase-month'}};
       }else{
         const n=Number(number.value),total=Number(count.value),title=name.value.trim();
         if(!title||!Number.isInteger(n)||!Number.isInteger(total)||n<1||total<n||total>120){status.textContent='Informe nome e numeração válidos, como 3 de 10.';return;}
