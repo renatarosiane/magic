@@ -585,12 +585,12 @@ function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(
   let first = 0,carried = 0;
   for (const purchase of ledger.purchases) {
     if (!purchase.plan || purchase.plan.count < 2) continue;
-    const offset = month-purchase.sourceNumber,cents = cardInstallmentCents(purchase.plan,offset);
+    const offset = month-purchase.sourceNumber-1,cents = cardInstallmentCents(purchase.plan,offset);
     if (offset < 0 || offset >= purchase.plan.count) continue;
     if (offset === 0) first += cents;else carried += cents;
     entries.push({kind:'automatic',id:purchase.key+':'+(offset+1),purchaseId:purchase.purchaseId,name:purchase.name,
       sourceMonth:purchase.sourceMonth,originNumber:purchase.sourceNumber,number:offset+1,count:purchase.plan.count,
-      competenceNumber:month,paymentNumber:month+1,cents,coveredCents:0});
+      competenceNumber:month,paymentNumber:month,cents,coveredCents:0});
   }
   const rawManualCents = cardMoneyCents(card.parcelasAnteriores);
   let remaining = Math.max(0,rawManualCents),coveredCents = 0,identifiedCents = 0,retiredCents = 0;
@@ -605,7 +605,7 @@ function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(
       if (!entry) {
         const source=part.source;
         if(source&&String(source.name||'').trim()&&Number.isInteger(source.originNumber)&&Number.isInteger(source.count)
-          &&source.count>=part.number&&month-source.originNumber+1===part.number){
+          &&source.count>=part.number&&month-source.originNumber===part.number){
           const cents=Math.min(part.cents,remaining);coveredCents+=cents;retiredCents+=cents;remaining-=cents;
           warnings.push({code:'manual-retired',message:source.name+': compra encerrada ou removida; o valor antigo conciliado não foi cobrado novamente.'});
         }else warnings.push({code:'manual-stale',message:'Um vínculo manual não possui origem válida; saldo preservado para revisão.'});
@@ -622,12 +622,12 @@ function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(
         if (origin) break;
       }
       if (!origin || !String(origin.name||'').trim() || !Number.isInteger(origin.originNumber) || !Number.isInteger(origin.count)
-        || origin.count < 1 || origin.count > 120 || month-origin.originNumber+1 !== part.number || part.number < 1 || part.number > origin.count) {
+        || origin.count < 1 || origin.count > 120 || month-origin.originNumber !== part.number || part.number < 1 || part.number > origin.count) {
         warnings.push({code:'manual-source',message:'Origem manual ausente ou inconsistente; valor mantido como saldo sem identificação.'});continue;
       }
       const cents = Math.min(part.cents,remaining);
       if (cents > 0) entries.push({kind:'identified',id:identity,purchaseId:origin.id,name:origin.name,originNumber:origin.originNumber,
-        number:part.number,count:origin.count,competenceNumber:month,paymentNumber:month+1,cents});
+        number:part.number,count:origin.count,competenceNumber:month,paymentNumber:month,cents});
       identifiedCents += cents;remaining -= cents;
       if (cents !== part.cents) warnings.push({code:'manual-limit',message:'Identificação limitada ao saldo manual disponível.'});
     }
@@ -635,10 +635,10 @@ function cardInstallmentStatement(monthName,cardKey,ledger = cardPurchaseLedger(
   const unresolvedCents = rawManualCents < 0 ? rawManualCents : remaining;
   if (unresolvedCents !== 0) entries.push({kind:'unresolved',id:'unresolved',purchaseId:null,
     name:rawManualCents < 0 ? 'Crédito manual sem compra vinculada' : 'Saldo antigo sem compra vinculada',
-    number:null,count:null,originNumber:null,competenceNumber:month,paymentNumber:month+1,cents:unresolvedCents});
+    number:null,count:null,originNumber:null,competenceNumber:month,paymentNumber:month,cents:unresolvedCents});
   const totalCents = entries.reduce((sum,entry)=>sum+entry.cents,0);
   return {entries,warnings,first,carried,rawManualCents,coveredCents,identifiedCents,unresolvedCents,
-    manualCents:rawManualCents-coveredCents,retiredCents,totalCents,competenceNumber:month,paymentNumber:month+1};
+    manualCents:rawManualCents-coveredCents,retiredCents,totalCents,competenceNumber:month,paymentNumber:month};
 }
 
 function calculateCardInstallments(monthName,cardKey) {
@@ -791,10 +791,21 @@ function calculateCardTotals(monthName = appState.currentMonth) {
       if(key==='nubank')debtor.nu=Math.round(Math.round(debtor.nu*100)+value)/100;
       debtor.total=Math.round(Math.round(debtor.total*100)+value)/100;debtorCents+=value;
     }
-    const invoiceCents=statement.manualCents+gastoCents+statement.carried;
+    // Purchases entered this month are paid NEXT month. The statement above
+    // describes installments payable THIS month, so never reuse its offsets here.
+    let projectedFirst=0,projectedCarried=0;
+    const projectionMonth=cardMonthNumber(monthName);
+    for(const p of ledger.purchases){
+      if(!p.plan||p.plan.count<2)continue;
+      const offset=projectionMonth-p.sourceNumber;
+      if(offset<0||offset>=p.plan.count)continue;
+      const cents=cardInstallmentCents(p.plan,offset);
+      if(offset===0)projectedFirst+=cents;else projectedCarried+=cents;
+    }
+    const invoiceCents=statement.manualCents+gastoCents+projectedCarried;
     byCard[key]={parcelasAnteriores:statement.totalCents/100,gastoMes:gastoCents/100,marcos:debtorCents/100,
       totalDebtors:debtorCents/100,meu:(gastoCents-debtorCents)/100,faturaFinal:invoiceCents/100,
-      installments:{first:statement.first,carried:statement.carried},statement};
+      installments:{first:projectedFirst,carried:projectedCarried},statement};
     totalFaturaCents+=invoiceCents;totalDebtorCents+=debtorCents;totalMeuCents+=gastoCents-debtorCents;
   }
   const empty={parcelasAnteriores:0,gastoMes:0,marcos:0,totalDebtors:0,meu:0,faturaFinal:0,installments:{first:0,carried:0}};
@@ -2429,7 +2440,7 @@ function renderCartoesTab(monthObj, highlightId) {
         <div class="card-title-group"><h2>${escapeHtml(cardDisplayName(key))}${config.archived ? ' · Arquivado' : ''}</h2></div>
         <div class="account-card-controls"></div>
       </div>
-      <div class="parcelas-anteriores-bar"><button type="button" class="card-installment-label" aria-haspopup="dialog" title="Ver compras e parcelas">Parcelas anteriores ${next ? '(' + getMonthLabel(next) + ')' : ''}</button>
+      <div class="parcelas-anteriores-bar"><button type="button" class="card-installment-label" aria-haspopup="dialog" title="Ver compras e parcelas">Parcelas anteriores (${getMonthLabel(appState.currentMonth)})</button>
         <button type="button" class="btn-edit-row account-card-manual" title="Ver extrato e origem das parcelas" aria-haspopup="dialog">${formatBRL(total.parcelasAnteriores)}</button></div>
       <div class="table-wrapper saidas-scroll"><table class="pastel-table"><thead><tr>
         <th>Dia</th><th>Referência</th><th>Categoria</th><th>Quem deve?</th><th>Valor</th><th></th>
@@ -2438,7 +2449,7 @@ function renderCartoesTab(monthObj, highlightId) {
         <div class="invoice-row"><span>Total gasto este mês</span><strong>${formatBRL(total.gastoMes)}</strong></div>
         <div class="account-card-debtors"></div>
         <div class="invoice-row"><span>Meu</span><strong>${formatBRL(total.meu)}</strong></div>
-        <div class="invoice-row row-fatura-final"><span>Fatura final a pagar</span><strong>${formatBRL(total.faturaFinal)}</strong></div>
+        <div class="invoice-row row-fatura-final"><span>Fatura final a pagar ${next ? '(' + getMonthLabel(next) + ')' : ''}</span><strong>${formatBRL(total.faturaFinal)}</strong></div>
       </div>`;
     const button = (label, action) => {
       const node = document.createElement('button');

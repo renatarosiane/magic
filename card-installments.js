@@ -10,7 +10,7 @@ window.openCardInstallmentStatement = function(cardKey,monthName = appState.curr
   const button=(label,action)=>{const b=node('button',label);b.type='button';b.onclick=action;return b;};
   const header=node('header',undefined,'card-installments-header');header.append(node('h2','Parcelas Anteriores — '+cardDisplayName(cardKey)));header.firstChild.id='cardInstallmentTitle';header.append(button('Fechar',()=>dialog.close()));dialog.append(header);
   dialog.append(node('p','Fatura de '+cardPeriodLabel(statement.paymentNumber)+' · lançamentos de '+cardPeriodLabel(statement.competenceNumber)));
-  dialog.append(node('p','A fatura é paga no mês seguinte ao lançamento, seguindo o funcionamento atual do Magic. A primeira parcela aparece também no gasto do mês, mas entra uma única vez na fatura.','card-installments-note'));
+  dialog.append(node('p','Este extrato mostra somente parcelas cobradas neste mês, de compras feitas em meses anteriores. A primeira parcela vence no mês seguinte ao da compra.','card-installments-note'));
   const list=node('div',undefined,'card-installments-list');
   for (const entry of statement.entries) {
     const article=node('article',undefined,'card-installment-line');article.dataset.purchaseId=entry.purchaseId||'';
@@ -51,7 +51,7 @@ window.openCardInstallmentStatement = function(cardKey,monthName = appState.curr
     for(const entry of automaticEntries){const option=node('option',entry.name+' · '+entry.number+'/'+entry.count+' · '+formatBRL(entry.cents/100));option.value=entry.id;automatic.append(option);}
     const legacy=label('Registro original, se já existir',node('select'));legacy.name='legacy';
     const none=node('option','Compra antiga ainda não cadastrada');none.value='';legacy.append(none);
-    const legacyPurchases=ledger.purchases.filter(p=>p.sourceNumber<=statement.competenceNumber&&(!p.plan||p.plan.count<2));
+    const legacyPurchases=ledger.purchases.filter(p=>p.sourceNumber<statement.competenceNumber&&(!p.plan||p.plan.count<2));
     for(const p of legacyPurchases){const option=node('option',p.name+' · '+cardPeriodLabel(p.sourceNumber));option.value=p.key;legacy.append(option);}
     const name=label('Nome da compra',node('input'));name.name='purchaseName';name.maxLength=120;
     const amount=label('Valor da parcela / parte identificada (R$)',node('input'));amount.name='amount';amount.type='number';amount.step='.01';amount.min='.01';amount.max=(available/100).toFixed(2);amount.value=(available/100).toFixed(2);
@@ -65,13 +65,13 @@ window.openCardInstallmentStatement = function(cardKey,monthName = appState.curr
       for(const field of [legacy,name,number,count])field.parentElement.hidden=isAuto;
       name.required=!isAuto;number.required=!isAuto;count.required=!isAuto;
       const entry=automaticEntries.find(e=>e.id===automatic.value);
-      origin.textContent=isAuto?(entry?'Esta parcela será descontada somente da parte manual, sem apagar a compra.':'Não há parcelas automáticas disponíveis para conciliar.'):'Origem indicada: '+cardPeriodLabel(statement.competenceNumber-Number(number.value)+1);
+      origin.textContent=isAuto?(entry?'Esta parcela será descontada somente da parte manual, sem apagar a compra.':'Não há parcelas automáticas disponíveis para conciliar.'):'Origem indicada: '+cardPeriodLabel(statement.competenceNumber-Number(number.value));
       submit.textContent=isAuto?'Conciliar valor já incluído':'Salvar identificação';submit.disabled=isAuto&&!entry;
       if(isAuto&&entry)amount.max=(Math.min(available,entry.cents-entry.coveredCents)/100).toFixed(2);else amount.max=(available/100).toFixed(2);
     }
     mode.onchange=()=>{if(mode.value==='automatic'){const e=automaticEntries.find(e=>e.id===automatic.value);if(e)amount.value=(Math.min(available,e.cents-e.coveredCents)/100).toFixed(2);}update();};
     automatic.onchange=()=>{const e=automaticEntries.find(e=>e.id===automatic.value);if(e)amount.value=(Math.min(available,e.cents-e.coveredCents)/100).toFixed(2);update();};number.oninput=update;
-    legacy.onchange=()=>{const p=legacyPurchases.find(p=>p.key===legacy.value);if(p){name.value=p.name;amount.value=(Math.min(available,p.cents)/100).toFixed(2);number.value=String(statement.competenceNumber-p.sourceNumber+1);count.value=number.value;}update();};
+    legacy.onchange=()=>{const p=legacyPurchases.find(p=>p.key===legacy.value);if(p){name.value=p.name;amount.value=(Math.min(available,p.cents)/100).toFixed(2);number.value=String(statement.competenceNumber-p.sourceNumber);count.value=number.value;}update();};
     form.onsubmit=event=>{
       event.preventDefault();if(!authorized())return;
       const cents=cardMoneyCents(amount.value);if(cents<=0||cents>available||!confirmation.checked){status.textContent='Confira o valor e a confirmação do saldo manual.';return;}
@@ -82,7 +82,7 @@ window.openCardInstallmentStatement = function(cardKey,monthName = appState.curr
       }else{
         const n=Number(number.value),total=Number(count.value),title=name.value.trim();
         if(!title||!Number.isInteger(n)||!Number.isInteger(total)||n<1||total<n||total>120){status.textContent='Informe nome e numeração válidos, como 3 de 10.';return;}
-        const originNumber=statement.competenceNumber-n+1,p=legacyPurchases.find(p=>p.key===legacy.value);
+        const originNumber=statement.competenceNumber-n,p=legacyPurchases.find(p=>p.key===legacy.value);
         if(statement.entries.some(e=>e.kind==='automatic'&&e.name.toLowerCase()===title.toLowerCase()&&e.originNumber===originNumber&&e.count===total)){status.textContent='Já existe uma compra automática com essa origem. Use a opção de conciliar se ela já estiver no saldo manual; para uma compra diferente, informe uma referência distinta.';return;}
         if(p&&p.sourceNumber!==originNumber){status.textContent='A numeração não corresponde ao mês do registro de origem escolhido.';return;}
         const sources=Object.values(appState.data).flatMap(m=>m.cartoes?.[cardKey]?.manualInstallmentSources||[]);
