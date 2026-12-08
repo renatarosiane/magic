@@ -23,7 +23,11 @@ window.MagicAppearance = (() => {
     body.style.setProperty('--accent-ink',color.ink);
     body.style.setProperty('--accent-hue',color.hue);
     const night=dark(),readableAccent=night&&luminance(color.accent)<.20?mix(color.accent,'#FFFFFF',.65):color.accent;
-    body.style.setProperty('--accent-text',night?readableAccent:color.ink);
+    const text=night?'#FFFFFF':'#707070',icon=night?readableAccent:color.ink;
+    body.style.setProperty('--text-main',text);body.style.setProperty('--text-muted',text);body.style.setProperty('--text-light',text);
+    body.style.setProperty('--accent-text',icon);
+    body.style.setProperty('--control-fill',mix(color.accent,night?'#181818':'#FFFFFF',night?.75:.94));
+    body.style.setProperty('--calendar-icon','url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+icon+'" stroke-width="2"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 2v6m8-6v6M4 11h16"/></svg>')+'")');
     body.style.setProperty('--on-accent',(luminance(color.accent)+.05)/(luminance('#302633')+.05)>=1.05/(luminance(color.accent)+.05)?'#302633':'#FFFFFF');
     for(const name of ['pink','mint','lavender','peach','sky','yellow'])body.style.setProperty('--pastel-'+name+'-deep',night?readableAccent:color.ink);
     body.style.setProperty('--line',mix(mix(night?readableAccent:color.accent,color.ink,night?0:.15),night?'#282828':'#FFFFFF',night?.60:.35));
@@ -32,6 +36,8 @@ window.MagicAppearance = (() => {
     body.style.setProperty('--surface-soft',mix(color.accent,night?'#282828':'#FFFFFF',night?.87:.94));
     body.style.setProperty('--row-highlight-bg',mix(color.accent,night?'#181818':'#FFFFFF',night?.75:.72));
     body.style.setProperty('--page-bg',night?mix(color.accent,'#101010',.97):'#FFFFFF');
+    document.documentElement.style.setProperty('--scroll-thumb',night?readableAccent:color.accent);
+    document.documentElement.style.setProperty('--scroll-track',getComputedStyle(body).getPropertyValue('--surface-alt').trim());
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content',night?mix(color.accent,'#101010',.97):color.accent);
     body.style.setProperty('--decoration-hue',(color.hue-335)+'deg');
     for(const button of popup?.querySelectorAll('[data-color]')||[])button.setAttribute('aria-checked',String(button.dataset.color===key));
@@ -39,6 +45,14 @@ window.MagicAppearance = (() => {
     const custom=popup?.querySelector('.theme-custom-color'),hex=popup?.querySelector('.custom-color-hex input');
     if(custom)custom.value=color.accent;if(hex&&document.activeElement!==hex)hex.value=color.accent;
     document.querySelectorAll('.cat-bar-fill').forEach((bar,index)=>bar.style.setProperty('--bar-tone',mix(color.accent,night?'#FFFFFF':color.ink,(index%5)*.12)));
+    // Text and pictograms have independent roles: neutral writing, themed symbols.
+    for(const el of body.querySelectorAll('h1,h2,h3,h4,label,p,small,strong,span,td,th,button,output,input,select,textarea,summary,legend,a')){
+      const ownText=[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
+      if(!ownText&&!el.matches('input,select,textarea,h1,h2,h3,h4'))continue;
+      const glyph=el.matches('button,span')&&el.textContent.trim().length<=3&&!/[\p{L}\p{N}]/u.test(el.textContent.trim());
+      el.style.setProperty('color',glyph?icon:text,'important');
+    }
+    for(const svg of body.querySelectorAll('svg'))svg.style.setProperty('color',icon,'important');
     restyleCharts();
   }
   function close(){popup?.remove();popup=null;trigger?.setAttribute('aria-expanded','false');}
@@ -107,8 +121,9 @@ window.MagicAppearance = (() => {
   }
   function restyleCharts(){
     if(!window.Chart)return;
+    Chart.defaults.font.family="\'Quicksand Magic\', Quicksand, Arial, sans-serif";
     const isDark=dark(),base=resolve(appState.accentTheme).accent,accent=isDark&&luminance(base)<.20?mix(base,'#FFFFFF',.65):base;
-    const text=isDark?'#F5F3F7':'#342C38',grid=getComputedStyle(document.body).getPropertyValue('--line').trim();
+    const text=getComputedStyle(document.body).getPropertyValue('--text-main').trim(),grid=getComputedStyle(document.body).getPropertyValue('--line').trim();
     for(const chart of Object.values(Chart.instances)){
       const key=accent+':'+isDark;
 
@@ -116,7 +131,7 @@ window.MagicAppearance = (() => {
       if(chart.options.plugins?.tooltip){const tooltip=chart.options.plugins.tooltip;tooltip.backgroundColor=getComputedStyle(document.body).getPropertyValue('--surface').trim();tooltip.titleColor=text;tooltip.bodyColor=text;tooltip.borderColor=grid;tooltip.borderWidth=1;}
       if(chart.options.plugins?.legend?.labels)chart.options.plugins.legend.labels.color=text;
       if(chart.options.plugins?.datalabels){chart.options.plugins.datalabels.color=text;chart.options.plugins.datalabels.backgroundColor=getComputedStyle(document.body).getPropertyValue('--surface').trim();}
-      for(const scale of Object.values(chart.options.scales||{})){if(scale.ticks)scale.ticks.color=text;if(scale.grid)scale.grid.color=grid;}
+      for(const scale of Object.values(chart.options.scales||{})){if(scale.ticks){scale.ticks.color=text;scale.ticks.font={...scale.ticks.font,family:'Quicksand Magic'};}if(scale.grid)scale.grid.color=grid;}
       if(['line','bar'].includes(chart.config.type))chart.data.datasets.forEach((dataset,index)=>{
         const tone=chart.data.datasets.length===1?(chart.config.type==='line'&&!isDark?mix(accent,resolve(appState.accentTheme).ink,.45):accent):mix(accent,isDark?'#FFFFFF':resolve(appState.accentTheme).ink,Math.min(.65,index*.18));
         dataset.borderColor=tone;

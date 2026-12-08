@@ -97,3 +97,20 @@ body .custom-color-hex input[aria-invalid="true"] {outline:2px solid var(--accen
 .custom-color-palette .appearance-swatches button {display:flex;justify-content:center;align-items:center;min-width:0;min-height:36px;padding:4px;border-radius:10px;}
 .custom-color-palette .appearance-swatch {width:24px;height:24px;}
 .custom-color-palette .appearance-close {width:100%;min-height:42px;background:var(--accent)!important;color:var(--on-accent,#302633)!important;font-size:14px;}
+/* The accent belongs to structure and symbols; writing stays neutral in both modes. */
+html,body,body * {scrollbar-color:var(--scroll-thumb,var(--accent)) var(--scroll-track,var(--surface-alt))!important;}
+html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb,body *::-webkit-scrollbar-thumb {background:var(--scroll-thumb,var(--accent))!important;background-image:none!important;border-color:var(--scroll-track,var(--surface-alt))!important;}
+html::-webkit-scrollbar-track,body::-webkit-scrollbar-track,body *::-webkit-scrollbar-track,html::-webkit-scrollbar-corner,body *::-webkit-scrollbar-corner {background:var(--scroll-track,var(--surface-alt))!important;}
+body .card-header,body #view-cartoes .card-header,body .sync-icon-wrap,body .account-card-controls {border-color:var(--line)!important;box-shadow:none!important;}
+body .sync-icon-wrap {background:var(--surface-alt)!important;color:var(--accent-text)!important;}
+body .card-header,body #view-cartoes .card-header {background:var(--surface-alt)!important;color:var(--text-main)!important;}
+body .year-tab.active,body .month-tab.active,body .view-tab.active,body .btn-primary,body .cloud-auth button[type="submit"],body #view-cartoes .account-card-action-primary,body .chip-filter.active,body .magic-calendar button.is-selected,body .custom-color-palette .appearance-close {background:var(--control-fill)!important;color:var(--text-main)!important;border-color:var(--accent)!important;}
+body .pastel-date-input::-webkit-calendar-picker-indicator {background:var(--surface-alt) var(--calendar-icon) center/16px 16px no-repeat!important;filter:none!important;}
+body .investment-history-dialog .badge-yield-pos,body .investment-history-dialog .badge-yield-neg,body.dark-theme .investment-history-dialog .badge-yield-pos,body.dark-theme .investment-history-dialog .badge-yield-neg,body .badge-yield-pos,body .badge-yield-neg {color:var(--text-main)!important;}
+body :focus-visible {outline-color:var(--accent-text)!important;}
+body dialog::backdrop {background:#00000066!important;}
+body h1,body h2,body h3,body h4,body[data-accent] .card-header h2,body[data-accent] .card-header h3,body .theme-color-preview>span:first-child,body .magic-wordmark {color:var(--text-main)!important;}
+body svg {color:var(--accent-text)!important;}
+body .btn-primary:hover,body .btn-primary:active,body .cloud-auth button[type="submit"]:hover,body #view-cartoes .account-card-action-primary:hover,body .chip-filter.active:hover,body .view-tab.active:hover,body .year-tab.active:hover,body .month-tab.active:hover {background:var(--control-fill)!important;color:var(--text-main)!important;}
+/* Avoid a brief return to the old accent text while buttons are recreated. */
+body button,body .btn-edit-row,body .chip-filter,body .account-card-action {transition-property:background-color,border-color,box-shadow,transform!important;}
