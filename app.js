@@ -775,8 +775,8 @@ function syncAccountCardInvoice(month, key, total) {
     referencia: 'fatura ' + cardDisplayName(key), titulo: 'fatura', valor: cents / 100, cardId: key, isCardInvoice: true
   });
 }
-window.addAccountCard = function() {
-  const name = prompt('Nome do cartão');
+window.addAccountCard = async function() {
+  const name = await window.MagicDialog.prompt('Nome do cartão');
   if (!name?.trim()) return;
   const key = 'card_' + crypto.randomUUID();
   appState.cardSettings[key] = { name: name.trim().slice(0, 80), archived: false };
@@ -784,15 +784,15 @@ window.addAccountCard = function() {
   saveToStorage();
   renderAll();
 };
-window.renameAccountCard = function(key) {
-  const name = prompt('Nome do cartão', cardDisplayName(key));
+window.renameAccountCard = async function(key) {
+  const name = await window.MagicDialog.prompt('Nome do cartão', cardDisplayName(key));
   if (!name?.trim()) return;
   appState.cardSettings[key] = { ...appState.cardSettings[key], name: name.trim().slice(0, 80) };
   saveToStorage();
   renderAll();
 };
-window.archiveAccountCard = function(key) {
-  if (!confirm('Arquivar ' + cardDisplayName(key) + '? As compras e faturas continuarão no histórico.')) return;
+window.archiveAccountCard = async function(key) {
+  if (!await window.MagicDialog.confirm('Arquivar ' + cardDisplayName(key) + '? As compras e faturas continuarão no histórico.')) return;
   appState.cardSettings[key] = { ...appState.cardSettings[key], name: cardDisplayName(key), archived: true };
   saveToStorage();
   renderAll();
@@ -818,8 +818,8 @@ window.manageAccountPeople = function() {
     label.textContent = name;
     const edit = document.createElement('button');
     edit.type = 'button'; edit.className = 'btn-edit-row'; edit.textContent = 'Renomear';
-    edit.onclick = () => {
-      const next = prompt('Novo nome para próximos gastos', name)?.trim().slice(0, 80);
+    edit.onclick = async () => {
+      const next = (await window.MagicDialog.prompt('Novo nome para próximos gastos', name))?.trim().slice(0, 80);
       if (!next || next.toLowerCase() === 'meu') return;
       appState.peopleByMonth ||= {};
       appState.peopleByMonth[appState.currentMonth] = (appState.peopleByMonth[appState.currentMonth] || []).filter(person => person !== name);
@@ -830,8 +830,8 @@ window.manageAccountPeople = function() {
   }
   const add = document.createElement('button');
   add.type = 'button'; add.className = 'btn-pastel'; add.textContent = '+ Adicionar pessoa';
-  add.onclick = () => {
-    const name = prompt('Nome da pessoa');
+  add.onclick = async () => {
+    const name = await window.MagicDialog.prompt('Nome da pessoa');
     if (!name?.trim()) return;
     rememberAccountPerson(name); saveToStorage(); dialog.close(); window.manageAccountPeople();
   };
@@ -1160,16 +1160,16 @@ window.promptChangeCardDebtor = function(cardKey, itemId, ev) {
   window.openDebtorPopover(ev, cardKey, itemId);
 };
 
-window.editParcelasAnteriores = function(cardKey) {
+window.editParcelasAnteriores = async function(cardKey) {
   const owner=window.MAGIC_BOOTSTRAP.userId,month=appState.currentMonth;
   if(!window.MagicCloud.canEdit(owner))return;
   const card=getMonthData().cartoes[cardKey];if(!card)return;
-  const input=prompt('Parcelas Anteriores — valor manual (R$). As parcelas automáticas das compras são somadas separadamente:',Number(card.parcelasAnteriores).toFixed(2).replace('.',','));
+  const input=await window.MagicDialog.prompt('Parcelas Anteriores — valor manual (R$). As parcelas automáticas das compras são somadas separadamente:',Number(card.parcelasAnteriores).toFixed(2).replace('.',','));
   if(input===null||owner!==window.MAGIC_BOOTSTRAP.userId||!window.MagicCloud.canEdit(owner)||appState.data[month]?.cartoes?.[cardKey]!==card)return;
   let value=input.replace(/R\$/gi,'').replace(/\s/g,'');
   if(value.includes(','))value=value.replace(/\./g,'').replace(',','.');
   else if(/^\d{1,3}(?:\.\d{3})+$/.test(value))value=value.replace(/\./g,'');
-  if(!/^\d+(?:\.\d{1,2})?$/.test(value)||!Number.isSafeInteger(Math.round(Number(value)*100))){alert('Informe um valor válido, como 264,99.');return;}
+  if(!/^\d+(?:\.\d{1,2})?$/.test(value)||!Number.isSafeInteger(Math.round(Number(value)*100))){window.MagicDialog.alert('Informe um valor válido, como 264,99.');return;}
   card.parcelasAnteriores=Math.round(Number(value)*100)/100;
   syncCreditCardsToNextMonth(month);saveToStorage();renderAll();
 };
@@ -1261,7 +1261,7 @@ window.openCardTitlePopover = function(ev, cardKey, itemId) {
   }, 20);
 };
 
-window.editCardItemInline = function(cardKey, itemId, field, ev) {
+window.editCardItemInline = async function(cardKey, itemId, field, ev) {
   if (field === 'titulo') {
     window.openCardTitlePopover(ev, cardKey, itemId);
     return;
@@ -1272,7 +1272,7 @@ window.editCardItemInline = function(cardKey, itemId, field, ev) {
 
   const schedule = item.installmentPlan;
   const editTotal = field === 'valor' && schedule;
-  const input = prompt(editTotal ? 'Editar valor total da compra (R$):' : `Editar ${field}:`,
+  const input = await window.MagicDialog.prompt(editTotal ? 'Editar valor total da compra (R$):' : `Editar ${field}:`,
     editTotal ? (schedule.totalCents / 100).toFixed(2).replace('.', ',') : item[field]);
   if (input === null) return;
 
@@ -1504,11 +1504,11 @@ window.onDailyNewValInput = function(invId) {
 /**
  * Permite editar diretamente o "Valor Anterior (Ontem)" na aba de Investimentos sem mexer na Planilha do Mês
  */
-window.editDailyValorAnterior = function(invId) {
+window.editDailyValorAnterior = async function(invId) {
   const invItem = appState.dailyInvestments.find(i => i.id === invId);
   if (!invItem) return;
 
-  const input = prompt(`Editar Valor Anterior (Base) de ${invItem.nome}:`, invItem.valorAnterior ?? invItem.valor);
+  const input = await window.MagicDialog.prompt(`Editar Valor Anterior (Base) de ${invItem.nome}:`, invItem.valorAnterior ?? invItem.valor);
   if (input === null) return;
   const parsed = parseFloat(input.replace('R$', '').replace(/\./g, '').replace(',', '.').trim());
   if (!isNaN(parsed) && parsed >= 0) {
@@ -1552,12 +1552,12 @@ window.handleQuickDailyRowBtn = function(invId) {
   }
 };
 
-window.editDailyInvestmentName = function(invId) {
+window.editDailyInvestmentName = async function(invId) {
   const invItem = appState.dailyInvestments.find(i => i.id === invId);
   if (!invItem) return;
 
   const oldName = invItem.nome;
-  const input = prompt('Editar nome do investimento / caixinha:', oldName);
+  const input = await window.MagicDialog.prompt('Editar nome do investimento / caixinha:', oldName);
   if (input === null) return;
   const newName = input.trim();
   if (!newName || newName === oldName) return;
@@ -1581,7 +1581,7 @@ window.editDailyInvestmentName = function(invId) {
   renderAll(`daily_${invItem.id}`);
 };
 
-window.deleteInvestmentItem = function(invId, source = 'planilha') {
+window.deleteInvestmentItem = async function(invId, source = 'planilha') {
   const monthObj = getMonthData();
   let targetItem = null;
   if (source === 'daily') {
@@ -1592,7 +1592,7 @@ window.deleteInvestmentItem = function(invId, source = 'planilha') {
   if (!targetItem) return;
 
   const targetName = targetItem.nome;
-  if (!confirm(`Deseja realmente excluir o investimento "${targetName}"?`)) return;
+  if (!await window.MagicDialog.confirm(`Deseja realmente excluir o investimento "${targetName}"?`)) return;
 
   // Remove da planilha do mês atual e dos meses seguintes ainda não fechados, e também da aba de investimentos
   const curIdx = Math.max(0, MONTH_ORDER.indexOf(appState.currentMonth));
@@ -1884,7 +1884,7 @@ window.deductDeficitFromCaixinha = function(caixinhaId) {
   const monthObj = getMonthData();
   const fin = calculateCascadingFinancials(appState.currentMonth);
   if (fin.fluxoMesAtual >= 0) {
-    alert('Este mês não está negativo!');
+    window.MagicDialog.alert('Este mês não está negativo!');
     return;
   }
 
@@ -2018,7 +2018,7 @@ function launchFingerprint(item) {
   };
   return JSON.stringify(normalize(item));
 }
-window.pasteLaunch = function(section, cardKey, following = false) {
+window.pasteLaunch = async function(section, cardKey, following = false) {
   const owner = clipboardOwner();
   if (!window.MagicCloud.canEdit(owner)) return;
   const source = launchClipboard.get(clipboardKey(section, cardKey));
@@ -2042,7 +2042,7 @@ window.pasteLaunch = function(section, cardKey, following = false) {
   }
   let skipDuplicates = false;
   if (duplicates) {
-    const choice = prompt(`${duplicates} lançamento(s) igual(is) encontrado(s). Digite 1 para ignorar os iguais, 2 para colar também as duplicações, ou cancele.`, '1');
+    const choice = await window.MagicDialog.prompt(`${duplicates} lançamento(s) igual(is) encontrado(s). Digite 1 para ignorar os iguais, 2 para colar também as duplicações, ou cancele.`, '1');
     if (choice !== '1' && choice !== '2') return;
     skipDuplicates = choice === '1';
   }
@@ -3454,7 +3454,8 @@ function updateFilterDropdown(saidas) {
 // ==========================================
 // EDIÇÃO INLINE, ADIÇÃO E EXCLUSÃO
 // ==========================================
-window.deleteItem = function(listName, id) {
+window.deleteItem = async function(listName, id) {
+  const actionOwner=window.MAGIC_BOOTSTRAP.userId,actionMonth=appState.currentMonth;
   const monthObj = getMonthData();
   const target = monthObj[listName].find(item => item.id === id);
   if (!target) return;
@@ -3462,7 +3463,8 @@ window.deleteItem = function(listName, id) {
   if (listName === 'saidas') {
     const parsed = target.isManualCopy ? null : parseInstallmentRef(target.referencia);
     if (parsed) {
-      const removeAll = confirm(`"${target.referencia}" é uma compra parcelada interligada. Deseja remover de todos os meses?`);
+      const removeAll = await window.MagicDialog.confirm(`"${target.referencia}" é uma compra parcelada interligada. Deseja remover de todos os meses?`);
+      if(actionOwner!==window.MAGIC_BOOTSTRAP.userId||actionMonth!==appState.currentMonth||!window.MagicCloud.canEdit(actionOwner))return;
       if (removeAll) {
         removeLinkedInstallments(parsed.baseName, parsed.totalParcels);
         saveToStorage();
@@ -3477,13 +3479,13 @@ window.deleteItem = function(listName, id) {
   renderAll();
 };
 
-window.editInline = function(listName, id, field) {
+window.editInline = async function(listName, id, field) {
   const monthObj = getMonthData();
   const item = monthObj[listName].find(i => i.id === id);
   if (!item) return;
 
   const oldName = item.nome;
-  const input = prompt(`Editar ${field}:`, item[field]);
+  const input = await window.MagicDialog.prompt(`Editar ${field}:`, item[field]);
   if (input === null) return;
 
   if (field === 'valor') {
@@ -6266,7 +6268,7 @@ function finalizeVoiceRecording() {
 function toggleVoiceListening() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
-    alert('Use o Google Chrome ou Microsoft Edge para gravar por voz!');
+    window.MagicDialog.alert('Use o Google Chrome ou Microsoft Edge para gravar por voz!');
     return;
   }
 
@@ -6840,7 +6842,7 @@ function startMagicApp() {
       addChatBubble('ai', msg, `Rendimento: ${formatSignedBRL(totalDiffToday)}`);
       speakText(msg);
     } else {
-      alert('Altere pelo menos um valor em "Coloquei / Tirei (R$)" ou "Novo Valor Total (Hoje)" para atualizar!');
+      window.MagicDialog.alert('Altere pelo menos um valor em "Coloquei / Tirei (R$)" ou "Novo Valor Total (Hoje)" para atualizar!');
     }
   });
 
@@ -7148,7 +7150,7 @@ function startMagicApp() {
           addChatBubble('ai', '✅ Backup importado e salvo permanentemente no seu computador!', 'Backup Restaurado');
         }
       } catch (err) {
-        alert('Arquivo de backup inválido.');
+        window.MagicDialog.alert('Arquivo de backup inválido.');
       }
     };
     reader.readAsText(file);
@@ -7172,8 +7174,8 @@ function startMagicApp() {
     URL.revokeObjectURL(url);
   });
 
-  document.getElementById('btnResetData')?.addEventListener('click', () => {
-    if (confirm('Deseja restaurar todos os dados originais (Planilhas, Cartões e Histórico de Investimentos)?')) {
+  document.getElementById('btnResetData')?.addEventListener('click', async () => {
+    if (await window.MagicDialog.confirm('Deseja restaurar todos os dados originais (Planilhas, Cartões e Histórico de Investimentos)?')) {
       appState.data = JSON.parse(JSON.stringify(INITIAL_DATA));
       appState.dailyInvestments = JSON.parse(JSON.stringify(BASE_INVESTMENTS));
       appState.yieldHistory = JSON.parse(JSON.stringify(INITIAL_YIELD_HISTORY));

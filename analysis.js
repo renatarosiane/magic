@@ -65,9 +65,9 @@ window.MagicAnalysis = (() => {
     scope(); if(!window.MagicCloud.canEdit(owner))return;
     launchClipboard.set(clipboardKey(section,cardKey),structuredClone(items));renderAll();
   }
-  function pasteInvestments(items) {
+  async function pasteInvestments(items) {
     scope();if(!window.MagicCloud.canEdit(owner))return;
-    if(!confirm(`Criar ${items.length} investimento(s) independente(s) com os saldos copiados? O histórico de rendimentos não será duplicado.`))return;
+    if(!await window.MagicDialog.confirm(`Criar ${items.length} investimento(s) independente(s) com os saldos copiados? O histórico de rendimentos não será duplicado.`))return;
     const names=new Set(appState.dailyInvestments.map(i=>i.nome.toLowerCase()));
     for(const item of items){
       let name=item.nome, index=1;

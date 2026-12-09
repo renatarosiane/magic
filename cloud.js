@@ -122,7 +122,7 @@ async function boot(payload) {
   document.body.classList.remove('cloud-locked');
   if (!started) {
     const script = document.createElement('script');
-    script.src = './app.js?v=calendar_order_v11';
+    script.src = './app.js?v=themed_dialogs_v12';
     await new Promise((resolve, reject) => { script.onload = resolve; script.onerror = reject; document.body.appendChild(script); });
     window.MagicApp.start();
     started = true;
