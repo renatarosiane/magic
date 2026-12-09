@@ -1,0 +1,18 @@
+/* Keep the original category select as the form's source of truth. */
+(()=>{
+ const select=document.getElementById('inputTitulo');if(!select)return;
+ const trigger=document.createElement('button');trigger.type='button';trigger.className='magic-category-select';trigger.setAttribute('role','combobox');trigger.setAttribute('aria-label','Título (Categoria)');trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls','magicCategoryOptions');select.after(trigger);select.classList.add('magic-category-native');select.tabIndex=-1;select.setAttribute("aria-hidden","true");document.querySelector('label[for=inputTitulo]')?.addEventListener('click',e=>{e.preventDefault();trigger.focus();});
+ let menu=null,index=0;
+ const options=()=>[...select.options].filter(o=>!o.disabled&&!o.hidden);
+ function sync(){trigger.textContent=select.selectedOptions[0]?.textContent||'Escolher categoria';}
+ function close(){menu?.remove();menu=null;trigger.setAttribute('aria-expanded','false');trigger.removeAttribute('aria-activedescendant');}
+ function highlight(){if(!menu)return;[...menu.children].forEach((b,n)=>{b.classList.toggle('is-focused',n===index);if(n===index){trigger.setAttribute('aria-activedescendant',b.id);b.scrollIntoView({block:'nearest'});}});}
+ function choose(option){select.value=option.value;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));sync();close();trigger.focus();}
+ function position(){if(!menu)return;const r=trigger.getBoundingClientRect(),width=Math.min(Math.max(r.width,180),innerWidth-24);menu.style.width=width+'px';menu.style.left=Math.max(12,Math.min(r.left,innerWidth-width-12))+'px';menu.style.maxHeight=Math.max(100,Math.min(260,innerHeight-32))+'px';const h=menu.getBoundingClientRect().height;menu.style.top=(r.bottom+h+8<innerHeight?r.bottom+6:Math.max(12,r.top-h-6))+'px';}
+ function open(){close();sync();menu=document.createElement('div');menu.id='magicCategoryOptions';menu.className='magic-category-options';menu.setAttribute('role','listbox');menu.setAttribute('aria-label','Categorias');const list=options();index=Math.max(0,list.findIndex(o=>o.value===select.value));list.forEach((o,n)=>{const b=document.createElement('button');b.type='button';b.id='magicCategoryOption'+n;b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.value===select.value));b.textContent=o.textContent;b.onpointerdown=e=>e.preventDefault();b.onclick=()=>choose(o);menu.append(b);});document.body.append(menu);trigger.setAttribute('aria-expanded','true');position();highlight();}
+ trigger.onclick=()=>menu?close():open();
+ trigger.onkeydown=e=>{if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();if(!menu){open();return;}const count=options().length;index=e.key==='Home'?0:e.key==='End'?count-1:Math.max(0,Math.min(count-1,index+(e.key==='ArrowDown'?1:-1)));highlight();}else if((e.key==='Enter'||e.key===' ')&&menu){e.preventDefault();const o=options()[index];if(o)choose(o);}else if(e.key==='Escape'&&menu){e.preventDefault();e.stopPropagation();close();}else if(e.key==='Tab')close();};
+ document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target)&&!trigger.contains(e.target))close();});
+ window.addEventListener('resize',close);document.addEventListener('scroll',e=>{if(menu&&!menu.contains(e.target))close();},true);
+ select.addEventListener('change',sync);new MutationObserver(()=>{close();sync();}).observe(document.getElementById('modalBackdrop'),{attributes:true,attributeFilter:['class']});new MutationObserver(sync).observe(select,{subtree:true,childList:true,attributes:true});sync();
+})();

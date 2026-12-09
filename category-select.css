@@ -1,0 +1,8 @@
+/* Category choices share the selected accent instead of the browser's blue menu. */
+body #inputTitulo.magic-category-native {position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none;clip-path:inset(50%);}
+body .magic-category-select {position:relative;flex:1;min-width:0;width:100%;min-height:42px;border:1px solid var(--line)!important;border-radius:13px;background:var(--surface-alt)!important;color:var(--text-main)!important;font:inherit;text-align:left;padding:10px 36px 10px 12px;cursor:pointer;}
+.magic-category-select::after {content:'';position:absolute;right:15px;top:42%;width:7px;height:7px;border-right:2px solid var(--accent-text);border-bottom:2px solid var(--accent-text);transform:rotate(45deg);}
+body .magic-category-select[aria-expanded=true] {border-color:var(--accent)!important;outline:2px solid var(--line);outline-offset:2px;}
+body .magic-category-options {position:fixed;z-index:1000;box-sizing:border-box;overflow-y:auto;padding:6px;border:1px solid var(--line)!important;border-radius:15px;background:var(--surface)!important;color:var(--text-main);box-shadow:0 10px 28px #0003;}
+body .magic-category-options button {display:block;width:100%;min-height:38px;margin:2px 0;padding:9px 12px;border:1px solid transparent!important;border-radius:10px;background:transparent!important;color:var(--text-main)!important;text-align:left;font:inherit;cursor:pointer;}
+body .magic-category-options button[aria-selected=true],body .magic-category-options button:hover,body .magic-category-options button.is-focused {background:var(--control-fill)!important;border-color:var(--line)!important;box-shadow:none!important;}
