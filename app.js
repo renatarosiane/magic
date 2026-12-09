@@ -1816,31 +1816,43 @@ function removeLinkedInstallments(baseName, totalParcels) {
 }
 
 
-/**
- * Calcula a linha do tempo completa de Reposição do Investimento de Outubro até Março:
- * - Quando o mês é negativo (ex: Outubro -854,59 e Novembro -197,98), soma no "Falta Repor" (1.052,57).
- * - Quando o mês é positivo (ex: Dezembro +481,34), devolve automaticamente para abater o "Falta Repor".
- * - Se sobrar mais do que deve ao investimento (ex: sobrar 2.000), devolve tudo o que deve (1.052,57) e o que sobrar (947,43) entra como Novo Investimento!
- */
+/** Read-only portfolio balances. Budget cash flow is never a second movement. */
+function recordedInvestmentBalances(monthName) {
+  const holdings=Array.isArray(appState.dailyInvestments)?appState.dailyInvestments:(appState.data[monthName]?.investimentos||[]);
+  const cents=value=>Math.round(Number(value||0)*100);
+  const current=holdings.reduce((sum,item)=>sum+cents(item.valor),0);
+  const ids=new Set(holdings.map(i=>String(i.id)));
+  const names=new Map();for(const item of holdings){const name=(item.nome||'').trim().toLowerCase();names.set(name,(names.get(name)||0)+1);}
+  const period=cardMonthNumber(monthName),year=Math.floor(period/12),month=period%12;
+  const from=year+'-'+String(month+1).padStart(2,'0')+'-01';
+  const next=new Date(Date.UTC(year,month+1,1));
+  const until=next.getUTCFullYear()+'-'+String(next.getUTCMonth()+1).padStart(2,'0')+'-01';
+  let afterStart=0,afterEnd=0;
+  for(const entry of appState.yieldHistory||[]){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(entry.date||''))continue;
+    const parsed=new Date(entry.date+'T12:00:00Z');if(!Number.isFinite(+parsed)||parsed.toISOString().slice(0,10)!==entry.date)continue;
+    if(entry.investmentId!=null?!ids.has(String(entry.investmentId)):names.get((entry.nome||'').trim().toLowerCase())!==1)continue;
+    let change;
+    if(entry.openingBalance&&Number.isFinite(entry.newVal))change=cents(entry.newVal);
+    else if(Number.isFinite(entry.newVal)&&Number.isFinite(entry.oldValBeforeAporte))change=cents(entry.newVal)-cents(entry.oldValBeforeAporte);
+    else if(Number.isFinite(entry.newVal)&&Number.isFinite(entry.oldVal))change=cents(entry.newVal)-cents(entry.oldVal)+cents(entry.aporteVal);
+    else if(Number.isFinite(entry.yieldVal))change=cents(entry.yieldVal)+cents(entry.aporteVal);
+    else continue;
+    if(entry.date>=from)afterStart+=change;
+    if(entry.date>=until)afterEnd+=change;
+  }
+  // Current balances already contain every recorded contribution, withdrawal and gain/loss.
+  // Reverse only recorded later movements for older months; future months carry the actual balance.
+  return {start:(current-afterStart)/100,end:(current-afterEnd)/100};
+}
+
+/** Replenishment tracks the budget independently from the recorded portfolio. */
 function calculateFullReplenishmentTimeline() {
   const timeline = {};
   let dividaAcumulada = 0; // Quanto ainda falta repor pro investimento
   let totalBrutoRetirado = 0; // Soma histórica de tudo que já precisou tirar
   let totalJaDevolvido = 0; // Soma histórica do que já foi devolvido
   let novoInvestimentoAcumulado = 0; // Soma do que sobrou além da reposição e virou investimento novo
-
-  const outInvs = appState.data['OUTUBRO']?.investimentos || [];
-  const sumOutCaixinhas = Number(outInvs.reduce((a, b) => a + (Number(b.valor) || 0), 0).toFixed(2));
-  const outEntradas = (appState.data['OUTUBRO']?.entradas || []).reduce((a, b) => a + (Number(b.valor) || 0), 0);
-  const outSaidas = (appState.data['OUTUBRO']?.saidas || []).reduce((a, b) => a + (Number(b.valor) || 0), 0);
-  const outFluxo = Number((outEntradas - outSaidas).toFixed(2));
-
-  // Se em Outubro o Mercado Pago já estiver com R$ 0,00 (soma ~ R$ 0,00), significa que os R$ 0,00 já foram descontados do saldo de R$ 0,00!
-  const mpOut = outInvs.find(i => (i.nome || '').toLowerCase() === 'mercado pago');
-  const outAlreadyDeducted = mpOut && Number(mpOut.valor) < 900 && outFluxo < 0;
-  let patrimonioCorrente = outAlreadyDeducted
-    ? Number((sumOutCaixinhas + Math.abs(outFluxo)).toFixed(2))
-    : sumOutCaixinhas;
 
   MONTH_ORDER.forEach((mName) => {
     const mObj = appState.data[mName];
@@ -1849,7 +1861,8 @@ function calculateFullReplenishmentTimeline() {
     const totalSaidas = mObj.saidas.reduce((a, b) => a + (Number(b.valor) || 0), 0);
     const fluxoMesAtual = Number((totalEntradas - totalSaidas).toFixed(2));
 
-    const investimentoInicioMes = Number(patrimonioCorrente.toFixed(2));
+    const recorded=recordedInvestmentBalances(mName);
+    const investimentoInicioMes = recorded.start;
     const dividaInicioMes = Number(dividaAcumulada.toFixed(2));
 
     let retiradoNoMes = 0;
@@ -1875,7 +1888,7 @@ function calculateFullReplenishmentTimeline() {
       novoInvestimentoAcumulado = Number((novoInvestimentoAcumulado + novoInvestimentoNoMes).toFixed(2));
     }
 
-    patrimonioCorrente = Number(Math.max(0, investimentoInicioMes + fluxoMesAtual).toFixed(2));
+    const patrimonioCorrente = recorded.end;
 
     timeline[mName] = {
       month: mName,
@@ -2289,7 +2302,7 @@ function renderPlanilhaTab(monthObj, fin, highlightId) {
     if (elSumSobra) elSumSobra.textContent = (fin.novoInvestimentoNoMes > 0 ? '+' : '') + formatBRL(fin.novoInvestimentoNoMes);
 
     const elSumInvFin = document.getElementById('sumInvestimentoFinal');
-    if (elSumInvFin) elSumInvFin.textContent = formatBRL(fin.investimentoLiquidoFimMes);
+    if (elSumInvFin) {elSumInvFin.textContent = formatBRL(fin.investimentoLiquidoFimMes);elSumInvFin.title='Saldo registrado nos investimentos, incluindo aportes, retiradas e rendimentos. O fluxo do orçamento não é descontado novamente.';}
 
     const elSumInvRef = document.getElementById('sumInvestimentoPlanilhaRef');
     if (elSumInvRef) {
