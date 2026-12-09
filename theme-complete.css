@@ -178,3 +178,5 @@ body[data-accent] .debtor-popover .debtor-popover-save,
 body[data-accent] .debtor-popover .debtor-popover-save:hover {background:var(--control-fill)!important;border-color:var(--accent)!important;color:var(--text-main)!important;}
 body[data-accent] .debtor-popover .debtor-popover-input:focus {border-color:var(--accent)!important;outline:1px solid var(--accent)!important;box-shadow:none!important;}
 body[data-accent] .debtor-popover input::selection {background:var(--control-fill);color:var(--text-main);}
+/* A single empty-state cell needs all four corners, without a selection column. */
+body[data-accent] .pastel-table tbody tr>td[colspan]:only-child {border:1px solid var(--line)!important;border-radius:12px!important;background-clip:padding-box;}
