@@ -27,6 +27,8 @@ export function validateSnapshot(value) {
       if (!/^(mercadopago|nubank|card_[a-z0-9-]+)$/.test(card)) throw new Error('Identificador de cartão inválido.');
       if (!month.cartoes?.[card] || !Array.isArray(month.cartoes[card].items)) throw new Error('Cartão incompleto.');
       money(month.cartoes[card], 'parcelasAnteriores');
+      const discount=month.cartoes[card].invoiceDiscountCents;
+      if(discount!==undefined&&(!Number.isSafeInteger(discount)||discount<0))throw new Error('Estorno ou desconto inválido.');
       if(month.cartoes[card].historicalPlans!==undefined){
         if(!Array.isArray(month.cartoes[card].historicalPlans))throw new Error('Histórico de parcelas inválido.');
         for(const p of month.cartoes[card].historicalPlans){
@@ -100,5 +102,5 @@ export function errorMessage(error) {
 export function isEmptySnapshot(value) {
   if (!value || value.dailyInvestments?.length || value.yieldHistory?.length) return false;
   return Object.values(value.data || {}).every(month => !month.entradas?.length && !month.saidas?.length && !month.investimentos?.length
-    && Object.values(month.cartoes || {}).every(card => !card.items?.length && !card.historicalPlans?.length && !Number(card.parcelasAnteriores)));
+    && Object.values(month.cartoes || {}).every(card => !card.items?.length && !card.historicalPlans?.length && !Number(card.parcelasAnteriores)&&!Number(card.invoiceDiscountCents)));
 }

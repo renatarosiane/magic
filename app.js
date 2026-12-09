@@ -879,10 +879,13 @@ function calculateCardTotals(monthName = appState.currentMonth) {
     const targetStatement=hasHistoricalTarget&&nextKey?cardInstallmentStatement(nextKey,key,ledger):null;
     const nextCoverage=targetStatement?targetStatement.manualPlanCoveredCents:0;
     const invoiceCents=(targetStatement?targetStatement.manualCents:statement.manualCents)+gastoCents+projectedCarried;
-    byCard[key]={parcelasAnteriores:statement.totalCents/100,gastoMes:gastoCents/100,marcos:debtorCents/100,
-      totalDebtors:debtorCents/100,meu:(gastoCents-debtorCents)/100,faturaFinal:invoiceCents/100,
+    const adjustment=appState.data[monthName]?.cartoes?.[key]?.invoiceDiscountCents;
+    const discountCents=Number.isSafeInteger(adjustment)&&adjustment>0?adjustment:0;
+    const payableCents=Math.max(0,invoiceCents-discountCents);
+    byCard[key]={discountCents,grossFaturaFinal:invoiceCents/100,parcelasAnteriores:statement.totalCents/100,gastoMes:gastoCents/100,marcos:debtorCents/100,
+      totalDebtors:debtorCents/100,meu:(gastoCents-debtorCents)/100,faturaFinal:payableCents/100,
       initialManualCoverageCents:nextCoverage,installments:{first:projectedFirst,carried:projectedCarried},statement};
-    totalFaturaCents+=invoiceCents;totalDebtorCents+=debtorCents;totalMeuCents+=gastoCents-debtorCents;
+    totalFaturaCents+=payableCents;totalDebtorCents+=debtorCents;totalMeuCents+=gastoCents-debtorCents;
   }
   const empty={parcelasAnteriores:0,gastoMes:0,marcos:0,totalDebtors:0,meu:0,faturaFinal:0,installments:{first:0,carried:0}};
   return {byCard,mp:byCard.mercadopago||empty,nu:byCard.nubank||empty,totalFaturas:totalFaturaCents/100,
@@ -894,17 +897,20 @@ function syncCardInvoice(month, reference, dueDay, total) {
   const existing = month.saidas.find(item => !item.isManualCopy && item.referencia.toLowerCase().includes(reference))
     ?? month.saidas.find(item => !item.isManualCopy && (automaticCents || item.cardInstallmentInvoice)
       && item.titulo === 'fatura' && item.referencia.trim().toLowerCase() === reference.slice(7));
-  const legacyCents = Math.round(total.faturaFinal * 100) - automaticCents;
+  const legacyCents = Math.round((total.grossFaturaFinal ?? total.faturaFinal) * 100) - automaticCents;
+  const discountCents=total.discountCents||0;
+  const priorDiscount=existing?.cardInvoiceDiscountCents||0;
+  function applyDiscount(invoice,gross){const applied=Math.min(discountCents,Math.max(0,gross));invoice.valor=(gross-applied)/100;if(applied)invoice.cardInvoiceDiscountCents=applied;else delete invoice.cardInvoiceDiscountCents;}
   if (!existing && legacyCents + automaticCents <= 0) return;
 
   if (existing && !automaticCents && !existing.cardInstallmentInvoice) {
-    if (legacyCents > 0) existing.valor = legacyCents / 100;
+    applyDiscount(existing,legacyCents>0?legacyCents:Math.round(existing.valor*100)+priorDiscount);
     return;
   }
 
   const prior = existing?.cardInstallmentInvoice;
   // Se a fatura já existia, a projeção acrescenta só o valor novo e guarda sua base.
-  const existingCents = existing ? Math.round(existing.valor * 100) : 0;
+  const existingCents = existing ? Math.round(existing.valor * 100)+priorDiscount : 0;
   const baseCents = prior
     ? existingCents - prior.automaticCents + legacyCents - prior.legacyCents
     : existing ? existingCents - Math.min(Math.max(0,existingCents),total.initialManualCoverageCents||0) : legacyCents;
@@ -916,7 +922,7 @@ function syncCardInvoice(month, reference, dueDay, total) {
   const invoice = existing || {
     id: `s_card_${crypto.randomUUID()}`, data: dueDay, referencia: reference, titulo: 'fatura'
   };
-  invoice.valor = valueCents / 100;
+  applyDiscount(invoice,valueCents);
   if (automaticCents) {
     invoice.cardInstallmentInvoice = { automaticCents, legacyCents, created: prior?.created ?? !existing };
   } else {
@@ -1158,6 +1164,24 @@ window.toggleCardDebtor = function(cardKey, itemId, ev) {
 window.toggleCardMarcos = window.toggleCardDebtor;
 window.promptChangeCardDebtor = function(cardKey, itemId, ev) {
   window.openDebtorPopover(ev, cardKey, itemId);
+};
+
+window.editCardDiscount = async function(cardKey) {
+  const owner=window.MAGIC_BOOTSTRAP.userId,month=appState.currentMonth;
+  if(!window.MagicCloud.canEdit(owner))return;
+  const card=getMonthData().cartoes[cardKey];if(!card)return;
+  const old=card.invoiceDiscountCents||0;
+  const input=await window.MagicDialog.prompt('Estornos e descontos desta fatura (R$). Informe o total a descontar. Use 0 para remover o ajuste. As compras e os valores a cobrar de outras pessoas serão preservados.',(old/100).toFixed(2).replace('.',','));
+  if(input===null||owner!==window.MAGIC_BOOTSTRAP.userId||month!==appState.currentMonth||!window.MagicCloud.canEdit(owner)||appState.data[month]?.cartoes?.[cardKey]!==card)return;
+  let value=input.replace(/R\$/gi,'').replace(/\s/g,'');
+  if(value.includes(','))value=value.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(?:\.\d{3})+$/.test(value))value=value.replace(/\./g,'');
+  const cents=Math.round(Number(value)*100);
+  const gross=Math.round(calculateCardTotals(month).byCard[cardKey].grossFaturaFinal*100);
+  if(!/^\d+(?:\.\d{1,2})?$/.test(value)||!Number.isSafeInteger(cents)||cents<0||cents>Math.max(gross,old)){window.MagicDialog.alert('Informe um valor entre R$ 0,00 e '+formatBRL(Math.max(gross,old)/100)+'.');return;}
+  if(cents===old)return;
+  if(cents)card.invoiceDiscountCents=cents;else delete card.invoiceDiscountCents;
+  syncCreditCardsToNextMonth(month);saveToStorage();renderAll();
 };
 
 window.editParcelasAnteriores = async function(cardKey) {
@@ -2535,6 +2559,7 @@ function renderCartoesTab(monthObj, highlightId) {
         <div class="invoice-row"><span>Total gasto este mês</span><strong>${formatBRL(total.gastoMes)}</strong></div>
         <div class="account-card-debtors"></div>
         <div class="invoice-row"><span>Meu</span><strong>${formatBRL(total.meu)}</strong></div>
+        <div class="invoice-row row-card-discount"><span>Estornos e descontos</span><button type="button" class="btn-edit-row card-discount-edit" title="Editar estornos e descontos desta fatura">${total.discountCents ? '− ' : ''}${formatBRL(total.discountCents/100)} ✎</button></div>
         <div class="invoice-row row-fatura-final"><span>Fatura final a pagar ${next ? '(' + getMonthLabel(next) + ')' : ''}</span><strong>${formatBRL(total.faturaFinal)}</strong></div>
       </div>`;
     const button = (label, action) => {
@@ -2603,6 +2628,7 @@ function renderCartoesTab(monthObj, highlightId) {
       const row = document.createElement('tr'); const cell = document.createElement('td');
       cell.colSpan = 6; cell.textContent = 'Nenhum lançamento neste filtro.'; row.append(cell); tbody.append(row);
     }
+    panel.querySelector('.card-discount-edit').onclick=()=>window.editCardDiscount(key);
     const footer = panel.querySelector('.account-card-debtors');
     for (const debtor of Object.values(totals.debtors)) {
       if (!debtor.cards[key]) continue;
