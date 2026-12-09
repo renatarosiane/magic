@@ -145,7 +145,7 @@ body.dark-theme input,body.dark-theme select {color-scheme:dark;}
 .appearance-swatches button {min-height:44px;font-size:13px;}
 .appearance-swatches button[aria-checked="true"] .appearance-swatch::after {content:'✓';display:grid;place-items:center;height:100%;color:#302633;font-size:16px;font-weight:700;}
 /* Keep every existing entry action visible in the original narrow desktop column. */
-@media(min-width:701px) and (hover:hover) {
+@media(min-width:701px) {
  #tableEntradas {table-layout:fixed;width:100%;min-width:0;}
  #tableEntradas .launch-select-cell {width:25px;min-width:25px;}
  #tableEntradas .col-actions {width:82px;min-width:82px;}
